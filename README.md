@@ -137,7 +137,7 @@ pagos (id, folio, fecha, monto, forma_pago)
 python3 pruebas.py
 ```
 
-Corre 8 pruebas (registrar, buscar, pagos, entrega, validaciones) en una base de datos en
+Corre 14 pruebas (registrar, buscar, pagos, entrega, validaciones) en una base de datos en
 memoria, sin tocar `taller.db`. Si todas dicen `ok`, las reglas funcionan.
 
 ## 7. Respaldo
