@@ -4,7 +4,8 @@
 # Por eso se puede probar solo (ver pruebas.py).
 #
 # Código escrito con ayuda de IA (Claude, de Anthropic) y revisado por el equipo.
-
+import hashlib
+import os
 import sqlite3
 from datetime import date, timedelta
 
@@ -192,3 +193,27 @@ def pendientes(conn):
         """SELECT o.*, c.nombre, c.telefono
            FROM ordenes o JOIN clientes c ON c.id = o.id_cliente
            WHERE o.estado != 'Entregado' ORDER BY o.folio""").fetchall()
+
+# ---------------------------------------------------------------- usuarios
+
+ALGORITMO = "sha256"
+ITERACIONES = 100_000
+
+
+def nueva_sal() -> str:
+    """Genera una sal aleatoria en formato hexadecimal de 32 caracteres."""
+    return os.urandom(16).hex()
+
+
+def hashear(contrasena: str, sal: str) -> str:
+    """Genera el hash PBKDF2-HMAC-SHA256 de una contraseña dada una sal hex."""
+    contrasena_en_bytes = contrasena.encode()
+    sal_en_bytes = bytes.fromhex(sal)
+
+    hash_bytes = hashlib.pbkdf2_hmac(
+        ALGORITMO,
+        contrasena_en_bytes,
+        sal_en_bytes,
+        ITERACIONES,
+    )
+    return hash_bytes.hex()
