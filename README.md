@@ -1,0 +1,158 @@
+# Taller: registro de órdenes de servicio
+
+Programa de terminal en Python para un taller de reparación de celulares. Registra a cada
+cliente y cada equipo que llega, le da un **folio**, guarda el **anticipo**, lleva el **estado**
+de la reparación y el **saldo**, y al entregar calcula la **garantía**.
+
+Proyecto de Fundamentos de Programación · UPP · Grupo TIID0102.
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 📱 Taller de reparación  ·  Menú principal
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   1  Registrar orden
+   2  Consultar orden
+   3  Actualizar estado
+   4  Registrar pago
+   5  Entregar equipo
+   6  Órdenes pendientes
+   0  Salir
+
+ 3 órdenes pendientes
+
+ Elige una opción:
+```
+
+## 1. Qué necesitas
+
+Solo **Python 3.8 o más nuevo**. No hay que instalar nada más: la base de datos (`sqlite3`)
+viene incluida en Python.
+
+Para revisar que lo tienes, abre una terminal y escribe:
+
+```sh
+python3 --version        # en Windows: python --version
+```
+
+## 2. Descargar el programa
+
+```sh
+git clone https://github.com/hyprsea/fdphw.git
+cd fdphw
+```
+
+(O descarga el ZIP desde GitHub con el botón **Code → Download ZIP** y descomprímelo.)
+
+## 3. Abrir el programa
+
+```sh
+python3 taller.py        # en Windows: python taller.py
+```
+
+La primera vez se crea el archivo `taller.db`. Ahí se guarda todo. Si cierras el programa,
+los datos siguen ahí la próxima vez.
+
+En Windows usa **Windows Terminal** para que se vean los colores.
+
+## 4. Cómo se usa, paso a paso
+
+Escribe el número de la opción y presiona Enter. Al terminar cada opción, Enter te regresa al menú.
+
+| Opción | Qué hace | Qué te pide |
+|---|---|---|
+| **1 Registrar orden** | Da de alta un equipo nuevo y genera su folio y su ticket. | Teléfono del cliente (si ya existe, lo reconoce). Si es nuevo: nombre y correo. Luego: tipo de servicio, artículo, marca, modelo, IMEI, accesorios, contraseña, observaciones, costo, anticipo y forma del anticipo. |
+| **2 Consultar orden** | Busca una orden y muestra su estado y saldo. | Folio, parte del nombre, teléfono o IMEI. |
+| **3 Actualizar estado** | Cambia el estado: Recibido → En revisión → En reparación → Listo. | Folio y nuevo estado. |
+| **4 Registrar pago** | Guarda un abono y baja el saldo. | Folio, monto y forma de pago. |
+| **5 Entregar equipo** | Entrega el equipo, pone la fecha de garantía e imprime la nota. Solo deja entregar si está **Listo**; si hay saldo, pide el pago antes. | Folio (y pago si debe algo). |
+| **6 Órdenes pendientes** | Lista lo que no se ha entregado y el total por cobrar. | Nada. |
+| **0 Salir** | Cierra la base de datos y sale. `Ctrl-C` también sale sin perder datos. | Nada. |
+
+Los tickets se guardan como texto en la carpeta `tickets/` (por ejemplo
+`tickets/folio-0001-recepcion.txt`). Ábrelos y mándalos a imprimir.
+
+**Privacidad:** la contraseña del equipo solo aparece al consultar una orden (opción 2 con un
+solo resultado). No sale en los tickets ni en el reporte de pendientes.
+
+## 5. Qué hace cada archivo
+
+| Archivo | Para qué sirve |
+|---|---|
+| `taller.py` | El programa principal: el menú y una función por cada opción. Sigue los diagramas de flujo. |
+| `db.py` | Todo lo de la base de datos: crear las tablas, guardar, buscar y las reglas (el anticipo no puede ser mayor al costo, no se entrega si debe, etc.). No dibuja nada. |
+| `ui.py` | Cómo se ve en la terminal: encabezado, colores, tablas y las funciones que piden datos. |
+| `pruebas.py` | Pruebas automáticas de las reglas de `db.py`. |
+| `docs/diagramas.md` | Diagramas de flujo (general, A y B) en Mermaid. |
+| `taller.db` | Se crea solo. Es la base de datos con los clientes, órdenes y pagos. |
+| `tickets/` | Se crea sola. Los tickets de recepción y las notas de entrega. |
+
+### Funciones principales
+
+**`taller.py`**
+
+| Función | Opción | Qué hace |
+|---|---|---|
+| `main()` | — | Abre la base de datos y repite el menú hasta que eliges 0 (diagrama general). |
+| `opcion_registrar()` | 1 | Diagrama A: cliente, datos del equipo, validaciones, folio y ticket. |
+| `opcion_consultar()` | 2 | Busca y muestra una orden o una lista de órdenes. |
+| `opcion_estado()` | 3 | Cambia el estado. |
+| `opcion_pago()` | 4 | Registra un abono. |
+| `opcion_entregar()` | 5 | Diagrama B: revisa estado y saldo, cobra lo pendiente y calcula la garantía. |
+| `opcion_pendientes()` | 6 | Reporte de lo que falta por entregar. |
+| `guardar_ticket()` | 1 y 5 | Escribe el ticket en `tickets/` y lo muestra. |
+
+**`db.py`**
+
+| Función | Qué hace |
+|---|---|
+| `conectar()` | Abre `taller.db` y crea las tablas `clientes`, `ordenes` y `pagos` si no existen. |
+| `buscar_cliente()` / `crear_cliente()` | Encuentra a un cliente por teléfono o lo da de alta. |
+| `crear_orden()` | Valida los datos, calcula `saldo = costo − anticipo`, asigna folio y estado "Recibido". |
+| `obtener_orden()` / `buscar_ordenes()` | Busca por folio, nombre, teléfono o IMEI. |
+| `cambiar_estado()` | Cambia el estado (menos "Entregado", que solo pone `entregar()`). |
+| `registrar_pago()` | Guarda el pago en `pagos` y baja el saldo. No deja pagar de más. |
+| `entregar()` | Solo si está "Listo" y el saldo es 0: marca "Entregado" y calcula el fin de garantía. |
+| `pendientes()` | Todas las órdenes sin entregar. |
+
+### La base de datos
+
+```
+clientes (id, nombre, telefono, correo)
+   │ 1
+   │ un cliente puede tener muchas órdenes
+   │ n
+ordenes (folio, id_cliente, tipo_servicio, articulo, marca, modelo, imei, accesorios,
+         contrasena, observaciones, costo_estimado, anticipo, tipo_anticipo, saldo,
+         estado, fecha_recepcion, fecha_entrega, fin_garantia)
+   │ 1
+   │ una orden puede tener muchos pagos
+   │ n
+pagos (id, folio, fecha, monto, forma_pago)
+```
+
+## 6. Probar que todo funciona
+
+```sh
+python3 pruebas.py
+```
+
+Corre 8 pruebas (registrar, buscar, pagos, entrega, validaciones) en una base de datos en
+memoria, sin tocar `taller.db`. Si todas dicen `ok`, las reglas funcionan.
+
+## 7. Respaldo
+
+Todos los datos están en un solo archivo: `taller.db`. Para respaldar, cópialo a una USB o a la
+nube al final del día. Para restaurar, pon la copia en la carpeta del programa.
+
+## 8. Ajustes
+
+- **Días de garantía:** `DIAS_GARANTIA` en `db.py` (30 por ahora, por confirmar con el taller).
+- **Nombre del taller en pantalla:** `NOMBRE_TALLER` en `ui.py`.
+- **Estados y tipos de servicio:** las listas `ESTADOS` y `SERVICIOS` en `db.py`.
+
+## Uso de inteligencia artificial
+
+El **código** de este repositorio (`taller.py`, `db.py`, `ui.py`, `pruebas.py`) se escribió con
+ayuda de IA (Claude, de Anthropic) a partir de los requisitos y los diagramas de flujo del
+equipo, y el equipo lo revisó y probó. Cada archivo lo indica en su encabezado.

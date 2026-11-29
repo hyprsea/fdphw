@@ -1,0 +1,187 @@
+# db.py: todo lo que tiene que ver con la base de datos (SQLite).
+#
+# Este archivo no dibuja nada en pantalla: solo guarda, busca y valida datos.
+# Por eso se puede probar solo (ver pruebas.py).
+#
+# Código escrito con ayuda de IA (Claude, de Anthropic) y revisado por el equipo.
+
+import sqlite3
+from datetime import date, timedelta
+
+ESTADOS = ["Recibido", "En revisión", "En reparación", "Listo", "Entregado"]
+SERVICIOS = ["Reparación", "Software", "IoT"]
+DIAS_GARANTIA = 30   # por confirmar con el taller
+
+# Las tres tablas del programa. "IF NOT EXISTS" hace que solo se creen la primera vez.
+TABLAS = """
+CREATE TABLE IF NOT EXISTS clientes (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre    TEXT NOT NULL,
+    telefono  TEXT NOT NULL UNIQUE,
+    correo    TEXT
+);
+CREATE TABLE IF NOT EXISTS ordenes (
+    folio            INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_cliente       INTEGER NOT NULL REFERENCES clientes(id),
+    tipo_servicio    TEXT NOT NULL,
+    articulo         TEXT NOT NULL,
+    marca            TEXT NOT NULL,
+    modelo           TEXT NOT NULL,
+    imei             TEXT,
+    accesorios       TEXT,
+    contrasena       TEXT,
+    observaciones    TEXT,
+    costo_estimado   REAL NOT NULL,
+    anticipo         REAL NOT NULL,
+    tipo_anticipo    TEXT,
+    saldo            REAL NOT NULL,
+    estado           TEXT NOT NULL,
+    fecha_recepcion  TEXT NOT NULL,
+    fecha_entrega    TEXT,
+    fin_garantia     TEXT
+);
+CREATE TABLE IF NOT EXISTS pagos (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    folio       INTEGER NOT NULL REFERENCES ordenes(folio),
+    fecha       TEXT NOT NULL,
+    monto       REAL NOT NULL,
+    forma_pago  TEXT
+);
+"""
+
+
+def conectar(ruta="taller.db"):
+    """Abre el archivo de la base de datos (lo crea si no existe) y crea las tablas."""
+    conn = sqlite3.connect(ruta)
+    conn.row_factory = sqlite3.Row      # permite leer columnas por nombre: fila["nombre"]
+    conn.executescript(TABLAS)
+    return conn
+
+
+# ---------------------------------------------------------------- clientes
+
+def buscar_cliente(conn, telefono):
+    """Regresa el cliente con ese teléfono, o None si no está registrado."""
+    return conn.execute("SELECT * FROM clientes WHERE telefono = ?", (telefono,)).fetchone()
+
+
+def crear_cliente(conn, nombre, telefono, correo=""):
+    """Guarda un cliente nuevo y regresa su id."""
+    if not nombre.strip() or not telefono.strip():
+        raise ValueError("El nombre y el teléfono son obligatorios.")
+    cur = conn.execute("INSERT INTO clientes (nombre, telefono, correo) VALUES (?, ?, ?)",
+                       (nombre.strip(), telefono.strip(), correo.strip()))
+    conn.commit()
+    return cur.lastrowid
+
+
+# ---------------------------------------------------------------- órdenes
+
+def crear_orden(conn, id_cliente, datos):
+    """Valida los datos de la orden, la guarda y regresa su folio.
+
+    `datos` es un diccionario con las llaves de la tabla ordenes
+    (tipo_servicio, articulo, marca, modelo, costo_estimado, anticipo, ...).
+    """
+    for campo in ("tipo_servicio", "articulo", "marca", "modelo"):
+        if not str(datos.get(campo, "")).strip():
+            raise ValueError("Faltan datos: " + campo.replace("_", " "))
+    costo = float(datos["costo_estimado"])
+    anticipo = float(datos["anticipo"])
+    if costo < 0 or anticipo < 0:
+        raise ValueError("El costo y el anticipo no pueden ser negativos.")
+    if anticipo > costo:
+        raise ValueError("El anticipo no puede ser mayor al costo.")
+
+    cur = conn.execute(
+        """INSERT INTO ordenes (id_cliente, tipo_servicio, articulo, marca, modelo, imei,
+               accesorios, contrasena, observaciones, costo_estimado, anticipo,
+               tipo_anticipo, saldo, estado, fecha_recepcion)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (id_cliente, datos["tipo_servicio"], datos["articulo"], datos["marca"],
+         datos["modelo"], datos.get("imei", ""), datos.get("accesorios", ""),
+         datos.get("contrasena", ""), datos.get("observaciones", ""),
+         costo, anticipo, datos.get("tipo_anticipo", ""),
+         round(costo - anticipo, 2), "Recibido", date.today().isoformat()))
+    conn.commit()
+    return cur.lastrowid
+
+
+def obtener_orden(conn, folio):
+    """Regresa una orden (con los datos de su cliente) o None si el folio no existe."""
+    return conn.execute(
+        """SELECT o.*, c.nombre, c.telefono, c.correo
+           FROM ordenes o JOIN clientes c ON c.id = o.id_cliente
+           WHERE o.folio = ?""", (folio,)).fetchone()
+
+
+def buscar_ordenes(conn, texto):
+    """Busca por folio (si el texto es un número), nombre, teléfono o IMEI."""
+    texto = texto.strip()
+    parecido = "%" + texto + "%"
+    folio = int(texto) if texto.isdigit() else -1
+    return conn.execute(
+        """SELECT o.*, c.nombre, c.telefono
+           FROM ordenes o JOIN clientes c ON c.id = o.id_cliente
+           WHERE o.folio = ? OR c.nombre LIKE ? OR c.telefono LIKE ? OR o.imei LIKE ?
+           ORDER BY o.folio DESC""",
+        (folio, parecido, parecido, parecido)).fetchall()
+
+
+def cambiar_estado(conn, folio, estado):
+    """Cambia el estado de una orden. "Entregado" solo se pone con entregar()."""
+    if estado not in ESTADOS[:-1]:
+        raise ValueError("Estado no válido.")
+    orden = obtener_orden(conn, folio)
+    if orden is None:
+        raise ValueError("Folio no encontrado.")
+    if orden["estado"] == "Entregado":
+        raise ValueError("La orden ya se entregó.")
+    conn.execute("UPDATE ordenes SET estado = ? WHERE folio = ?", (estado, folio))
+    conn.commit()
+
+
+def registrar_pago(conn, folio, monto, forma_pago="Efectivo"):
+    """Guarda un pago, descuenta el saldo y regresa el saldo nuevo."""
+    orden = obtener_orden(conn, folio)
+    if orden is None:
+        raise ValueError("Folio no encontrado.")
+    monto = float(monto)
+    if monto <= 0:
+        raise ValueError("El pago debe ser mayor a cero.")
+    if monto > orden["saldo"]:
+        raise ValueError(f"El pago es mayor al saldo (${orden['saldo']:,.2f}).")
+    saldo = round(orden["saldo"] - monto, 2)
+    conn.execute("INSERT INTO pagos (folio, fecha, monto, forma_pago) VALUES (?, ?, ?, ?)",
+                 (folio, date.today().isoformat(), monto, forma_pago))
+    conn.execute("UPDATE ordenes SET saldo = ? WHERE folio = ?", (saldo, folio))
+    conn.commit()
+    return saldo
+
+
+def entregar(conn, folio, dias_garantia=DIAS_GARANTIA):
+    """Marca la orden como entregada y regresa la fecha de fin de garantía.
+
+    Solo se puede entregar si el estado es "Listo" y el saldo es cero (diagrama B).
+    """
+    orden = obtener_orden(conn, folio)
+    if orden is None:
+        raise ValueError("Folio no encontrado.")
+    if orden["estado"] != "Listo":
+        raise ValueError("El equipo aún no está listo.")
+    if orden["saldo"] > 0:
+        raise ValueError(f"Falta pagar ${orden['saldo']:,.2f}.")
+    hoy = date.today()
+    fin = (hoy + timedelta(days=dias_garantia)).isoformat()
+    conn.execute("""UPDATE ordenes SET estado = 'Entregado', fecha_entrega = ?,
+                    fin_garantia = ? WHERE folio = ?""", (hoy.isoformat(), fin, folio))
+    conn.commit()
+    return fin
+
+
+def pendientes(conn):
+    """Órdenes que todavía no se entregan, de la más antigua a la más nueva."""
+    return conn.execute(
+        """SELECT o.*, c.nombre, c.telefono
+           FROM ordenes o JOIN clientes c ON c.id = o.id_cliente
+           WHERE o.estado != 'Entregado' ORDER BY o.folio""").fetchall()
