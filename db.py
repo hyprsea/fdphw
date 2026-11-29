@@ -47,6 +47,13 @@ CREATE TABLE IF NOT EXISTS pagos (
     monto       REAL NOT NULL,
     forma_pago  TEXT
 );
+CREATE TABLE IF NOT EXISTS usuarios (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario                 TEXT NOT NULL UNIQUE,
+    contrasena_hash         TEXT NOT NULL,
+    sal                     TEXT NOT NULL,
+    contrasena_default      INTEGER NOT NULL DEFAULT 1
+);
 """
 
 
