@@ -68,6 +68,32 @@ class PruebasTaller(unittest.TestCase):
         self.assertEqual(orden["fin_garantia"], fin)
         self.assertEqual(db.pendientes(self.conn), [])
 
+    def test_admin_inicial_existe(self):
+        usuario = db.verificar_login(self.conn, "admin", "admin12345")
+        self.assertIsNotNone(usuario)
+        self.assertEqual(usuario["contrasena_default"], 1)
+
+    def test_login_con_contrasena_mala(self):
+        self.assertIsNone(db.verificar_login(self.conn, "admin", "contrasena_incorrecta"))
+
+    def test_login_usuario_inexistente(self):
+        self.assertIsNone(db.verificar_login(self.conn, "no_existe", "admin12345"))
+
+    def test_usuario_duplicado(self):
+        db.crear_usuario(self.conn, "tecnico1", "clave12345")
+        with self.assertRaises(ValueError):
+            db.crear_usuario(self.conn, "tecnico1", "otra_clave123")
+
+    def test_contrasena_corta(self):
+        with self.assertRaises(ValueError):
+            db.crear_usuario(self.conn, "tecnico2", "corta123")
+
+    def test_contrasena_no_se_guarda_en_claro(self):
+        db.crear_usuario(self.conn, "tecnico3", "clave12345")
+        usuario = db.verificar_login(self.conn, "tecnico3", "clave12345")
+        self.assertIsNotNone(usuario)
+        self.assertNotEqual(usuario["contrasena_hash"], "clave12345")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

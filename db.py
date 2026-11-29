@@ -5,14 +5,19 @@
 #
 # Código escrito con ayuda de IA (Claude, de Anthropic) y revisado por el equipo.
 
+import hashlib
+import os
+import hmac
 import sqlite3
 from datetime import date, timedelta
 
 ESTADOS = ["Recibido", "En revisión", "En reparación", "Listo", "Entregado"]
 SERVICIOS = ["Reparación", "Software", "IoT"]
 DIAS_GARANTIA = 30   # por confirmar con el taller
+USUARIO_DEFAULT = "admin" #usuario por defecto
+CONTRASENA_DEFAULT = "admin12345" #contrasena por defecto
 
-# Las tres tablas del programa. "IF NOT EXISTS" hace que solo se creen la primera vez.
+# Las cuatro tablas del programa. "IF NOT EXISTS" hace que solo se creen la primera vez.
 TABLAS = """
 CREATE TABLE IF NOT EXISTS clientes (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,6 +52,13 @@ CREATE TABLE IF NOT EXISTS pagos (
     monto       REAL NOT NULL,
     forma_pago  TEXT
 );
+CREATE TABLE IF NOT EXISTS usuarios (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    usuario                 TEXT NOT NULL UNIQUE,
+    contrasena_hash         TEXT NOT NULL,
+    sal                     TEXT NOT NULL,
+    contrasena_default      INTEGER NOT NULL DEFAULT 1
+);
 """
 
 
@@ -55,6 +67,11 @@ def conectar(ruta="taller.db"):
     conn = sqlite3.connect(ruta)
     conn.row_factory = sqlite3.Row      # permite leer columnas por nombre: fila["nombre"]
     conn.executescript(TABLAS)
+
+    total_usuarios = conn.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
+    if total_usuarios == 0:
+        crear_usuario(conn, USUARIO_DEFAULT, CONTRASENA_DEFAULT, es_default=True)
+        
     return conn
 
 
@@ -185,3 +202,71 @@ def pendientes(conn):
         """SELECT o.*, c.nombre, c.telefono
            FROM ordenes o JOIN clientes c ON c.id = o.id_cliente
            WHERE o.estado != 'Entregado' ORDER BY o.folio""").fetchall()
+
+# ---------------------------------------------------------------- usuarios
+
+
+ALGORITMO = "sha256"
+ITERACIONES = 100_000
+
+
+def nueva_sal() -> str:
+    """Genera una sal aleatoria en formato hexadecimal de 32 caracteres."""
+    return os.urandom(16).hex()
+
+
+def hashear(contrasena: str, sal: str) -> str:
+    """Genera el hash PBKDF2-HMAC-SHA256 de una contraseña dada una sal hex."""
+    contrasena_en_bytes = contrasena.encode()
+    sal_en_bytes = bytes.fromhex(sal)
+
+    hash_bytes = hashlib.pbkdf2_hmac(
+        ALGORITMO,
+        contrasena_en_bytes,
+        sal_en_bytes,
+        ITERACIONES,
+    )
+    return hash_bytes.hex()
+
+
+def crear_usuario(conn, usuario, contrasena, es_default=False):
+    """Crea un nuevo usuario en la base de datos."""
+    if not usuario.strip() or not contrasena.strip():
+        raise ValueError("El usuario y la contrasena son obligatorios.")
+
+    if len(contrasena) < 10:
+        raise ValueError("La contrasena debe tener al menos 10 caracteres.")
+
+    sal = nueva_sal()
+    hash_ = hashear(contrasena, sal)
+
+    try:
+        cur = conn.execute(
+            "INSERT INTO usuarios (usuario, contrasena_hash, sal, contrasena_default) VALUES (?, ?, ?, ?)",
+            (usuario.strip(), hash_, sal, int(bool(es_default))),
+        )
+    except sqlite3.IntegrityError:
+        raise ValueError("Ese usuario ya existe.") from None
+    
+
+    conn.commit()
+    return cur.lastrowid
+
+
+def verificar_login(conn, usuario, contrasena):
+    """Verifica las credenciales del usuario y devuelve su fila si son válidas."""
+    cur = conn.execute(
+        "SELECT id, usuario, contrasena_hash, sal, contrasena_default FROM usuarios WHERE usuario = ?",
+        (usuario.strip(),),
+    )
+    fila = cur.fetchone()
+    if fila is None:
+        return None
+    hash_guardado = fila["contrasena_hash"]
+    sal = fila["sal"]
+    hash_calculado = hashear(contrasena, sal)
+
+    if hmac.compare_digest(hash_calculado, hash_guardado):
+        return fila
+
+    return None
