@@ -71,6 +71,8 @@ contraseña `admin12345` (se cambian en `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT`
 La versión de terminal (`taller.py`) sigue siendo la versión completa mientras se terminan
 las pantallas de la versión con ventanas. Las dos usan la misma base de datos (`taller.db`).
 
+**Pantallas disponibles por ahora:** Inicio de sesión e Inicio (resumen de órdenes pendientes, listas para entregar y saldo por cobrar). Las demás secciones se irán agregando.
+
 ## 4. Cómo se usa, paso a paso
 
 Escribe el número de la opción y presiona Enter. Al terminar cada opción, Enter te regresa al menú.
