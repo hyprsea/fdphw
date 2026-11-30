@@ -19,17 +19,20 @@ class App(ctk.CTk):
         self.minsize(900, 550)
 
         self.grid_rowconfigure(0, weight=1)
-        self.grid_columnconfigure(0, weight=0)
+        self.grid_columnconfigure(0, weight=0, minsize=220)
         self.grid_columnconfigure(1, weight=1)
 
-        self.barra_lateral = ctk.CTkFrame(self, width=220, corner_radius=0)
-        self.barra_lateral.grid(row=0, column=0, sticky="ns")
-        self.barra_lateral.grid_propagate(False)
+        self.barra_lateral = ctk.CTkFrame(
+            self,
+            corner_radius=0,
+            fg_color=("gray82", "gray20"),
+        )
+        self.barra_lateral.grid(row=0, column=0, sticky="nsew")
 
         self.contenido = ctk.CTkFrame(
             self,
             corner_radius=0,
-            fg_color=("gray85", "gray20"),
+            fg_color=("gray90", "gray15"),
         )
         self.contenido.grid(row=0, column=1, sticky="nsew")
 
