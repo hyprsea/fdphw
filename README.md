@@ -142,7 +142,7 @@ usuarios (id, usuario, contrasena_hash, sal, contrasena_default)
 python3 pruebas.py
 ```
 
-Corre 21 pruebas (registrar, buscar, pagos, entrega, validaciones, usuarios, contrasenas, etc) en una base de datos en
+Corre 20 pruebas (registrar, buscar, pagos, entrega, validaciones, usuarios, contrasenas, etc) en una base de datos en
 memoria, sin tocar `taller.db`. Si todas dicen `ok`, las reglas funcionan.
 
 ## 7. Respaldo
