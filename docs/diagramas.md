@@ -71,3 +71,24 @@ flowchart TD
     M --> N[/Mostrar e imprimir nota de entrega con garantía/]
     E & G & N --> Z([Fin B: volver al menú])
 ```
+
+## Diagrama C: inicio de sesión (`verificar_login()` en `db.py`)
+
+La lógica ya existe en `db.py`; la pantalla de login llegará con la interfaz gráfica.
+
+```mermaid
+flowchart TD
+    A([Inicio C]) --> B[/Leer usuario y contraseña/]
+    B --> C[Buscar el usuario en la tabla usuarios]
+    C --> D{¿Existe el usuario?}
+    D -- No --> E[/Mostrar 'Usuario o contraseña incorrectos'/]
+    D -- Sí --> F[Calcular el hash de lo escrito<br/>con la sal guardada del usuario]
+    F --> G{¿El hash es igual<br/>al hash guardado?}
+    G -- No --> E
+    G -- Sí --> H{¿contrasena_default = 1?}
+    H -- Sí --> I[/Avisar que puede cambiar la contraseña/]
+    H -- No --> J[Entrar al programa]
+    I --> J
+    E --> K([Fin C: volver a pedir datos])
+    J --> L([Fin C: acceso concedido])
+```
