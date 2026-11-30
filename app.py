@@ -4,12 +4,55 @@
 # Comparte la base de datos (taller.db) y las reglas de db.py con la versión de terminal
 
 import customtkinter as ctk
+import db
 
 SECCIONES = ["Inicio", "Registrar orden", "Consultar orden", "Actualizar estado",
              "Registrar pago", "Entregar equipo", "Pendientes"]
 
 ctk.set_appearance_mode("system")
 ctk.set_default_color_theme("blue")
+
+
+class Login(ctk.CTk):
+    def __init__(self, conn):
+        super().__init__()
+        self.conn = conn
+        self.usuario = None
+
+        self.title("Iniciar sesión")
+        self.geometry("420x520")
+        self.resizable(False, False)
+
+        ctk.CTkLabel(
+            self,
+            text="Taller de reparación · Proyecto de Fundamentos de Programación",
+            text_color=("gray40", "gray60"),
+            font=ctk.CTkFont(size=11),
+        ).pack(side="bottom", pady=12)
+
+        tarjeta = ctk.CTkFrame(self, corner_radius=14)
+        tarjeta.pack(expand=True, padx=30, pady=(30, 10))
+
+        self.entrada_usuario = ctk.CTkEntry(
+            tarjeta, placeholder_text="Usuario", width=260, height=38
+        )
+        self.entrada_usuario.pack(pady=(0, 12))
+
+        self.entrada_contrasena = ctk.CTkEntry(
+            tarjeta, placeholder_text="Contraseña", show="•", width=260, height=38
+        )
+        self.entrada_contrasena.pack(pady=(0, 8))
+
+        self.mensaje_error = ctk.CTkLabel(
+            tarjeta, text="", text_color="red"
+        )
+        self.mensaje_error.pack(pady=(0, 8))
+
+        self.boton_entrar = ctk.CTkButton(
+            tarjeta, text="Entrar", width=260, height=40
+        )
+        self.boton_entrar.pack(pady=(8, 30))
+
 
 class App(ctk.CTk):
     def __init__(self):
@@ -65,5 +108,4 @@ class App(ctk.CTk):
 
 
 if __name__ == "__main__":
-    app = App()
-    app.mainloop()
+    Login(None).mainloop()
