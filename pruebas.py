@@ -98,6 +98,29 @@ class PruebasTaller(unittest.TestCase):
         with self.assertRaises(ValueError):
             db.crear_usuario(self.conn, " ", "clave12345")
 
+    def test_contrasena_vieja_deja_de_funcionar(self):
+        db.cambiar_contrasena(self.conn, "admin", "admin12345", "nueva_clave123")
+        self.assertIsNone(db.verificar_login(self.conn, "admin", "admin12345"))
+
+    def test_cambiar_contrasena_quita_la_bandera(self):
+        db.cambiar_contrasena(self.conn, "admin", "admin12345", "nueva_clave123")
+        usuario = db.verificar_login(self.conn, "admin", "nueva_clave123")
+        self.assertIsNotNone(usuario)
+        self.assertEqual(usuario["contrasena_default"], 0)
+
+    def test_cambiar_con_actual_incorrecta(self):
+        with self.assertRaises(ValueError):
+            db.cambiar_contrasena(self.conn, "admin", "mala", "nueva_clave123")
+        self.assertIsNotNone(db.verificar_login(self.conn, "admin", "admin12345"))
+
+    def test_nueva_contrasena_corta(self):
+        with self.assertRaises(ValueError):
+            db.cambiar_contrasena(self.conn, "admin", "admin12345", "corta")
+
+    def test_nueva_igual_a_la_actual(self):
+        with self.assertRaises(ValueError):
+            db.cambiar_contrasena(self.conn, "admin", "admin12345", "admin12345")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
