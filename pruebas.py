@@ -94,6 +94,10 @@ class PruebasTaller(unittest.TestCase):
         self.assertIsNotNone(usuario)
         self.assertNotEqual(usuario["contrasena_hash"], "clave12345")
 
+    def test_usuario_vacio(self):
+        with self.assertRaises(ValueError):
+            db.crear_usuario(self.conn, " ", "clave12345")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
