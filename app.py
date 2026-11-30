@@ -112,8 +112,8 @@ class App(ctk.CTk):
         ctk.CTkLabel(
             self.barra_lateral,
             text="Taller de reparación",
-            font=ctk.CTkFont(size=18, weight="bold"),
-        ).pack(pady=(20, 10))
+            font=ctk.CTkFont(size=16, weight="bold"),
+        ).pack(pady=(20, 10), padx=10)
 
         for nombre in SECCIONES:
             ctk.CTkButton(
@@ -138,7 +138,63 @@ class App(ctk.CTk):
             self.contenido,
             text=nombre,
             font=ctk.CTkFont(size=26, weight="bold"),
-        ).pack(anchor="w", padx=30, pady=30)
+        ).pack(anchor="w", padx=30, pady=(30, 20))
+
+        if nombre == "Inicio":
+            self.pantalla_inicio()
+
+    def crear_tarjeta(self, padre, titulo, valor, columna):
+        tarjeta = ctk.CTkFrame(padre, corner_radius=12)
+        tarjeta.grid(row=0, column=columna, padx=10, sticky="nsew")
+
+        ctk.CTkLabel(
+            tarjeta,
+            text=titulo,
+            text_color=("gray40", "gray60"),
+            font=ctk.CTkFont(size=13),
+        ).pack(anchor="w", padx=20, pady=(18, 4))
+
+        ctk.CTkLabel(
+            tarjeta,
+            text=valor,
+            text_color=("#1f6aa5", "#3b8ed0"),
+            font=ctk.CTkFont(size=34, weight="bold"),
+        ).pack(anchor="w", padx=20, pady=(0, 18))
+
+    def pantalla_inicio(self):
+        ordenes = db.pendientes(self.conn)
+        total_pendientes = len(ordenes)
+        total_listas = sum(1 for o in ordenes if o["estado"] == "Listo")
+        total_por_cobrar = sum(o["saldo"] for o in ordenes)
+
+        fila_tarjetas = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        fila_tarjetas.pack(fill="x", padx=20, pady=(0, 20))
+        for c in range(3):
+            fila_tarjetas.grid_columnconfigure(c, weight=1)
+
+        self.crear_tarjeta(fila_tarjetas, "Órdenes pendientes", str(total_pendientes), 0)
+        self.crear_tarjeta(fila_tarjetas, "Listas para entregar", str(total_listas), 1)
+        self.crear_tarjeta(fila_tarjetas, "Saldo por cobrar", f"${total_por_cobrar:,.2f}", 2)
+
+        if self.usuario["contrasena_default"] == 1:
+            aviso = ctk.CTkFrame(
+                self.contenido,
+                corner_radius=10,
+                fg_color=("#fff3cd", "#4d3800"),
+            )
+            aviso.pack(fill="x", padx=30, pady=10)
+
+            ctk.CTkLabel(
+                aviso,
+                text="Estás usando la contraseña de fábrica",
+                text_color=("#664d03", "#ffda6a"),
+                font=ctk.CTkFont(size=14, weight="bold"),
+            ).pack(side="left", padx=20, pady=15)
+
+            ctk.CTkButton(
+                aviso,
+                text="Cambiar contraseña",
+            ).pack(side="right", padx=20, pady=15)
 
 
 if __name__ == "__main__":
