@@ -102,6 +102,9 @@ solo resultado). No sale en los tickets ni en el reporte de pendientes.
 | `docs/diagramas.md` | Diagramas de flujo (general, A y B) en Mermaid. |
 | `taller.db` | Se crea solo. Es la base de datos con los clientes, órdenes y pagos. |
 | `tickets/` | Se crea sola. Los tickets de recepción y las notas de entrega. |
+| `app.py` | La versión con ventanas: login, ventana principal y sus pantallas (customtkinter). |
+| `requirements.txt` | Las bibliotecas que hay que instalar para `app.py.` |
+
 
 ### Funciones principales
 
