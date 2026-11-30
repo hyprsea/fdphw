@@ -55,6 +55,22 @@ los datos siguen ahí la próxima vez.
 
 En Windows usa **Windows Terminal** para que se vean los colores.
 
+### 3.1 Versión con ventanas (en desarrollo)
+
+Además de la versión de terminal, hay una versión con ventanas (`app.py`). Necesita
+instalar una biblioteca una sola vez:
+
+```sh
+pip install -r requirements.txt
+python app.py        # en Windows: python app.py
+```
+
+Al abrirla pide usuario y contraseña. La primera vez se crea el usuario `admin` con la
+contraseña `admin12345` (se cambian en `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT`, en `db.py`).
+
+La versión de terminal (`taller.py`) sigue siendo la versión completa mientras se terminan
+las pantallas de la versión con ventanas. Las dos usan la misma base de datos (`taller.db`).
+
 ## 4. Cómo se usa, paso a paso
 
 Escribe el número de la opción y presiona Enter. Al terminar cada opción, Enter te regresa al menú.
