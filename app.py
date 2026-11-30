@@ -1,0 +1,65 @@
+# app.py: la versión con ventanas del programa (interfaz gráfica con customtkinter).
+#
+# Cómo correrlo:   python app.py
+# Comparte la base de datos (taller.db) y las reglas de db.py con la versión de terminal
+
+import customtkinter as ctk
+
+SECCIONES = ["Inicio", "Registrar orden", "Consultar orden", "Actualizar estado",
+             "Registrar pago", "Entregar equipo", "Pendientes"]
+
+ctk.set_appearance_mode("system")
+ctk.set_default_color_theme("blue")
+
+class App(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.title("Taller de reparación")
+        self.geometry("1100x650")
+        self.minsize(900, 550)
+
+        self.grid_rowconfigure(0, weight=1)
+        self.grid_columnconfigure(0, weight=0)
+        self.grid_columnconfigure(1, weight=1)
+
+        self.barra_lateral = ctk.CTkFrame(self, width=220, corner_radius=0)
+        self.barra_lateral.grid(row=0, column=0, sticky="ns")
+        self.barra_lateral.grid_propagate(False)
+
+        self.contenido = ctk.CTkFrame(
+            self,
+            corner_radius=0,
+            fg_color=("gray85", "gray20"),
+        )
+        self.contenido.grid(row=0, column=1, sticky="nsew")
+
+        ctk.CTkLabel(
+            self.barra_lateral,
+            text="Taller de reparación",
+            font=ctk.CTkFont(size=18, weight="bold"),
+        ).pack(pady=(20, 10))
+
+        for nombre in SECCIONES:
+            ctk.CTkButton(
+                self.barra_lateral,
+                text=nombre,
+                anchor="w",
+                command=lambda nombre=nombre: self.mostrar_seccion(nombre),
+            ).pack(fill="x", padx=10, pady=3)
+
+        self.mostrar_seccion("Inicio")
+
+    def mostrar_seccion(self, nombre):
+        for widget in self.contenido.winfo_children():
+            widget.destroy()
+
+        ctk.CTkLabel(
+            self.contenido,
+            text=nombre,
+            font=ctk.CTkFont(size=26, weight="bold"),
+        ).pack(anchor="w", padx=30, pady=30)
+
+
+if __name__ == "__main__":
+    app = App()
+    app.mainloop()
