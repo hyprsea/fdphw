@@ -276,3 +276,22 @@ def verificar_login(conn, usuario, contrasena):
         return fila
 
     return None
+
+
+def cambiar_contrasena(conn, usuario, actual, nueva):
+    """Cambia la contraseña de un usuario si la actual es correcta."""
+    fila = verificar_login(conn, usuario, actual)
+    if fila is None:
+        raise ValueError("La contrasena actual es incorrecta.")
+
+    _validar_contrasena(nueva)
+    if nueva == actual:
+        raise ValueError("La contrasena nueva debe ser distinta de la actual.")
+
+    sal = nueva_sal()
+    hash_ = hashear(nueva, sal)
+    conn.execute(
+        "UPDATE usuarios SET contrasena_hash = ?, sal = ?, contrasena_default = 0 WHERE id = ?",
+        (hash_, sal, fila["id"]),
+    )
+    conn.commit()
