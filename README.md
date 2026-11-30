@@ -114,6 +114,10 @@ solo resultado). No sale en los tickets ni en el reporte de pendientes.
 | `registrar_pago()` | Guarda el pago en `pagos` y baja el saldo. No deja pagar de más. |
 | `entregar()` | Solo si está "Listo" y el saldo es 0: marca "Entregado" y calcula el fin de garantía. |
 | `pendientes()` | Todas las órdenes sin entregar. |
+| `nueva_sal() / hashear()`| Crean una sal aleatoria y convierten la contraseña en un hash, para no guardarla tal cual. |
+|`crear_usuario()`| Guarda un usuario nuevo (contraseña de mínimo 10 caracteres). |
+|`verificar_login()`| Revisa usuario y contraseña; devuelve el usuario o `None`. |
+|`cambiar_contrasena()`| Cambia la contraseña si la actual es correcta y la nueva es válida y distinta. |
 
 ### La base de datos
 
@@ -129,6 +133,7 @@ ordenes (folio, id_cliente, tipo_servicio, articulo, marca, modelo, imei, acceso
    │ una orden puede tener muchos pagos
    │ n
 pagos (id, folio, fecha, monto, forma_pago)
+usuarios (id, usuario, contrasena_hash, sal, contrasena_default)
 ```
 
 ## 6. Probar que todo funciona
@@ -137,7 +142,7 @@ pagos (id, folio, fecha, monto, forma_pago)
 python3 pruebas.py
 ```
 
-Corre 14 pruebas (registrar, buscar, pagos, entrega, validaciones) en una base de datos en
+Corre 20 pruebas (registrar, buscar, pagos, entrega, validaciones, usuarios, contrasenas, etc) en una base de datos en
 memoria, sin tocar `taller.db`. Si todas dicen `ok`, las reglas funcionan.
 
 ## 7. Respaldo
@@ -150,6 +155,7 @@ nube al final del día. Para restaurar, pon la copia en la carpeta del programa.
 - **Días de garantía:** `DIAS_GARANTIA` en `db.py` (30 por ahora, por confirmar con el taller).
 - **Nombre del taller en pantalla:** `NOMBRE_TALLER` en `ui.py`.
 - **Estados y tipos de servicio:** las listas `ESTADOS` y `SERVICIOS` en `db.py`.
+- **Usuario y contraseña inicial:** `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT` en `db.py` (por ahora admin y admin12345). La función cambiar_contrasena() permite cambiarla.
 
 ## Uso de inteligencia artificial
 

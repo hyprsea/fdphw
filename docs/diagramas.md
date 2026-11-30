@@ -92,3 +92,23 @@ flowchart TD
     E --> K([Fin C: volver a pedir datos])
     J --> L([Fin C: acceso concedido])
 ```
+
+## Diagrama D: cambiar contraseña (`cambiar_contrasena()` en `db.py`)
+
+La lógica ya existe en `db.py`; la pantalla llegará con la interfaz gráfica.
+
+```mermaid
+flowchart TD
+    A([Inicio D]) --> B[/Leer usuario, contraseña actual<br/>y contraseña nueva/]
+    B --> C[Verificar el login con la contraseña actual]
+    C --> D{¿La actual es correcta?}
+    D -- No --> E[/Mostrar 'La contraseña actual es incorrecta'/]
+    D -- Sí --> F{¿La nueva tiene 10 o más<br/>caracteres y no está vacía?}
+    F -- No --> G[/Mostrar el error de la regla/]
+    F -- Sí --> H{¿La nueva es distinta<br/>de la actual?}
+    H -- No --> I[/Mostrar 'Debe ser distinta de la actual'/]
+    H -- Sí --> J[Crear sal nueva y calcular el hash nuevo]
+    J --> K[Guardar hash y sal<br/>contrasena_default = 0]
+    K --> L([Fin D: contraseña cambiada])
+    E & G & I --> M([Fin D: no se cambió nada])
+```

@@ -71,7 +71,7 @@ def conectar(ruta="taller.db"):
     total_usuarios = conn.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
     if total_usuarios == 0:
         crear_usuario(conn, USUARIO_DEFAULT, CONTRASENA_DEFAULT, es_default=True)
-        
+
     return conn
 
 
@@ -228,14 +228,20 @@ def hashear(contrasena: str, sal: str) -> str:
     )
     return hash_bytes.hex()
 
+def _validar_contrasena(contrasena):
+    """Revisa que la contraseña cumpla las reglas; si no, lanza ValueError."""
+    if not contrasena.strip():
+        raise ValueError("Tienes que colocar una contrasena.")
+    if len(contrasena) < 10:
+        raise ValueError("La contrasena tiene que tener minimo 10 caracteres.")
+
 
 def crear_usuario(conn, usuario, contrasena, es_default=False):
     """Crea un nuevo usuario en la base de datos."""
-    if not usuario.strip() or not contrasena.strip():
-        raise ValueError("El usuario y la contrasena son obligatorios.")
+    if not usuario.strip():
+        raise ValueError("Tienes que colocar un usuario.")
 
-    if len(contrasena) < 10:
-        raise ValueError("La contrasena debe tener al menos 10 caracteres.")
+    _validar_contrasena(contrasena)
 
     sal = nueva_sal()
     hash_ = hashear(contrasena, sal)
@@ -247,7 +253,7 @@ def crear_usuario(conn, usuario, contrasena, es_default=False):
         )
     except sqlite3.IntegrityError:
         raise ValueError("Ese usuario ya existe.") from None
-    
+
 
     conn.commit()
     return cur.lastrowid
@@ -270,3 +276,22 @@ def verificar_login(conn, usuario, contrasena):
         return fila
 
     return None
+
+
+def cambiar_contrasena(conn, usuario, actual, nueva):
+    """Cambia la contraseña de un usuario si la actual es correcta."""
+    fila = verificar_login(conn, usuario, actual)
+    if fila is None:
+        raise ValueError("La contrasena actual es incorrecta.")
+
+    _validar_contrasena(nueva)
+    if nueva == actual:
+        raise ValueError("La contrasena nueva debe ser distinta de la actual.")
+
+    sal = nueva_sal()
+    hash_ = hashear(nueva, sal)
+    conn.execute(
+        "UPDATE usuarios SET contrasena_hash = ?, sal = ?, contrasena_default = 0 WHERE id = ?",
+        (hash_, sal, fila["id"]),
+    )
+    conn.commit()
