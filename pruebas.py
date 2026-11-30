@@ -97,7 +97,11 @@ class PruebasTaller(unittest.TestCase):
     def test_usuario_vacio(self):
         with self.assertRaises(ValueError):
             db.crear_usuario(self.conn, " ", "clave12345")
-
+                  
+    def test_cambiar_contrasena(self):
+        db.cambiar_contrasena(self.conn, "admin", "admin12345", "nueva_clave123")
+        self.assertIsNotNone(db.verificar_login(self.conn, "admin", "nueva_clave123"))
+          
     def test_contrasena_vieja_deja_de_funcionar(self):
         db.cambiar_contrasena(self.conn, "admin", "admin12345", "nueva_clave123")
         self.assertIsNone(db.verificar_login(self.conn, "admin", "admin12345"))
