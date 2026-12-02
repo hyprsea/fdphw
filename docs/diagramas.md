@@ -147,3 +147,19 @@ flowchart TD
     G --> I([Fin F: se detiene])
     F -- Sí --> C
 ```
+
+## Diagrama G: obtener la clave de cifrado (`obtener_clave()` en `cifrado.py`)
+
+Se ejecuta la primera vez que el programa necesita cifrar o descifrar un dato.
+
+```mermaid
+flowchart TD
+    A([Inicio G]) --> B{¿Ya hay una clave<br/>en memoria?}
+    B -- Sí --> F[Usar esa clave]
+    B -- No --> C{¿Existe el archivo<br/>taller.key?}
+    C -- Sí --> D[Leer la clave del archivo]
+    C -- No --> E[Crear una clave nueva<br/>y guardarla en taller.key]
+    D --> F
+    E --> F
+    F --> G([Fin G: clave lista])
+```
