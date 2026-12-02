@@ -104,6 +104,7 @@ solo resultado). No sale en los tickets ni en el reporte de pendientes.
 | `ui.py` | Cómo se ve en la terminal: encabezado, colores, tablas y las funciones que piden datos. |
 | `pruebas.py` | Pruebas automáticas de las reglas de `db.py`. |
 | `docs/diagramas.md` | Diagramas de flujo (general, A y B) en Mermaid. |
+| `docs/pruebas.md` | Pruebas y depuración: pseudocódigo, pruebas de escritorio, rastreo de variables, análisis de diagramas y pruebas de diseño. |
 | `taller.db` | Se crea solo. Es la base de datos con los clientes, órdenes y pagos. |
 | `tickets/` | Se crea sola. Los tickets de recepción y las notas de entrega. |
 | `app.py` | La versión con ventanas: login, ventana principal y sus pantallas (customtkinter). |
