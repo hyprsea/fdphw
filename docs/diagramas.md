@@ -129,3 +129,21 @@ flowchart TD
     F --> G[Volver a mostrar Configuración]
     G --> H
 ```
+
+## Diagrama F: actualizar la base de datos (`migrar()` en `db.py`)
+
+Se ejecuta cada vez que se abre la base de datos, desde `conectar()`. Aplica los cambios
+que le faltan sin borrar datos.
+
+```mermaid
+flowchart TD
+    A([Inicio F]) --> B[Leer la versión guardada en la base<br/>PRAGMA user_version]
+    B --> C{¿Hay cambios en MIGRACIONES<br/>con número mayor a la versión?}
+    C -- No --> H([Fin F: la base ya está al día])
+    C -- Sí --> D[Tomar el siguiente cambio]
+    D --> E[Aplicar el cambio y subir la versión<br/>en una sola operación]
+    E --> F{¿Salió bien?}
+    F -- No --> G[Deshacer el cambio y mostrar el error]
+    G --> I([Fin F: se detiene])
+    F -- Sí --> C
+```
