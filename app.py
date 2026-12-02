@@ -7,7 +7,7 @@ import customtkinter as ctk
 import db
 
 SECCIONES = ["Inicio", "Registrar orden", "Consultar orden", "Actualizar estado",
-             "Registrar pago", "Entregar equipo", "Pendientes"]
+             "Registrar pago", "Entregar equipo", "Pendientes", "Configuración"]
 
 ctk.set_appearance_mode("system")
 ctk.set_default_color_theme("blue")
@@ -80,11 +80,78 @@ class Login(ctk.CTk):
             self.destroy()
 
 
+class CambiarContrasena(ctk.CTkToplevel):
+    def __init__(self, padre, conn, usuario, al_terminar):
+        super().__init__(padre)
+        self.conn = conn
+        self.usuario = usuario
+        self.al_terminar = al_terminar
+
+        self.title("Cambiar contraseña")
+        self.geometry("420x440")
+        self.resizable(False, False)
+
+        tarjeta = ctk.CTkFrame(self, corner_radius=14)
+        tarjeta.pack(expand=True, padx=30, pady=30)
+
+        ctk.CTkLabel(
+            tarjeta,
+            text="Cambiar contraseña",
+            font=ctk.CTkFont(size=20, weight="bold"),
+        ).pack(pady=(25, 20), padx=30)
+
+        self.entrada_actual = ctk.CTkEntry(
+            tarjeta, placeholder_text="Contraseña actual", show="•", width=260, height=38
+        )
+        self.entrada_actual.pack(pady=(0, 12))
+
+        self.entrada_nueva = ctk.CTkEntry(
+            tarjeta, placeholder_text="Contraseña nueva", show="•", width=260, height=38
+        )
+        self.entrada_nueva.pack(pady=(0, 12))
+
+        self.entrada_confirmar = ctk.CTkEntry(
+            tarjeta, placeholder_text="Confirmar contraseña nueva", show="•", width=260, height=38
+        )
+        self.entrada_confirmar.pack(pady=(0, 8))
+
+        self.mensaje = ctk.CTkLabel(
+            tarjeta, text="", text_color="red", wraplength=280
+        )
+        self.mensaje.pack(pady=(0, 8))
+
+        ctk.CTkButton(
+            tarjeta, text="Guardar", width=260, height=40, command=self.guardar
+        ).pack(pady=(8, 25))
+
+        self.grab_set()
+        self.after(100, self.lift)
+
+    def guardar(self):
+        actual = self.entrada_actual.get()
+        nueva = self.entrada_nueva.get()
+        confirmar = self.entrada_confirmar.get()
+
+        if nueva != confirmar:
+            self.mensaje.configure(text="Las contraseñas nuevas no coinciden")
+            return
+
+        try:
+            db.cambiar_contrasena(self.conn, self.usuario["usuario"], actual, nueva)
+        except ValueError as e:
+            self.mensaje.configure(text=str(e))
+            return
+
+        self.al_terminar()
+        self.destroy()
+
+
 class App(ctk.CTk):
     def __init__(self, conn, usuario):
         super().__init__()
         self.conn = conn
         self.usuario = usuario
+        self.seccion_actual = None
 
         self.title("Taller de reparación")
         self.geometry("1100x650")
@@ -131,6 +198,8 @@ class App(ctk.CTk):
         self.mostrar_seccion("Inicio")
 
     def mostrar_seccion(self, nombre):
+        self.seccion_actual = nombre
+
         for widget in self.contenido.winfo_children():
             widget.destroy()
 
@@ -142,6 +211,8 @@ class App(ctk.CTk):
 
         if nombre == "Inicio":
             self.pantalla_inicio()
+        elif nombre == "Configuración":
+            self.pantalla_configuracion()
 
     def crear_tarjeta(self, padre, titulo, valor, columna):
         tarjeta = ctk.CTkFrame(padre, corner_radius=12)
@@ -193,8 +264,40 @@ class App(ctk.CTk):
 
             ctk.CTkButton(
                 aviso,
-                text="Cambiar contraseña",
+                text="Ir a Configuración",
+                command=lambda: self.mostrar_seccion("Configuración"),
             ).pack(side="right", padx=20, pady=15)
+
+    def pantalla_configuracion(self):
+        pestanas = ctk.CTkTabview(self.contenido)
+        pestanas.pack(fill="both", expand=True, padx=30, pady=(0, 30))
+        pestanas.add("Cuenta")
+
+        cuenta = pestanas.tab("Cuenta")
+
+        fila_cuenta = ctk.CTkFrame(cuenta, corner_radius=12)
+        fila_cuenta.pack(fill="x", padx=10, pady=10)
+
+        ctk.CTkLabel(
+            fila_cuenta,
+            text=f"Usuario: {self.usuario['usuario']}",
+            font=ctk.CTkFont(size=14, weight="bold"),
+        ).pack(side="left", padx=20, pady=18)
+
+        ctk.CTkButton(
+            fila_cuenta,
+            text="Cambiar contraseña",
+            command=self.abrir_cambio_contrasena,
+        ).pack(side="right", padx=20, pady=18)
+
+    def abrir_cambio_contrasena(self):
+        CambiarContrasena(self, self.conn, self.usuario, self.despues_de_cambiar)
+
+    def despues_de_cambiar(self):
+        self.usuario = self.conn.execute(
+            "SELECT * FROM usuarios WHERE id = ?", (self.usuario["id"],)
+        ).fetchone()
+        self.mostrar_seccion(self.seccion_actual)
 
 
 if __name__ == "__main__":

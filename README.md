@@ -68,6 +68,8 @@ python app.py        # en Windows: python app.py
 Al abrirla pide usuario y contraseña. La primera vez se crea el usuario `admin` con la
 contraseña `admin12345` (se cambian en `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT`, en `db.py`).
 
+**Configuración:** reúne las opciones del programa. Por ahora permite cambiar la contraseña del usuario. Si aún usas la contraseña de fábrica (admin12345), un aviso en Inicio te lleva ahí.
+
 La versión de terminal (`taller.py`) sigue siendo la versión completa mientras se terminan
 las pantallas de la versión con ventanas. Las dos usan la misma base de datos (`taller.db`).
 

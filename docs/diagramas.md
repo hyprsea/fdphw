@@ -112,3 +112,20 @@ flowchart TD
     K --> L([Fin D: contraseña cambiada])
     E & G & I --> M([Fin D: no se cambió nada])
 ```
+
+## Diagrama E: configuración (`pantalla_configuracion()` en `app.py`)
+
+La sección Configuración reúne las opciones del programa en pestañas. Por ahora tiene la
+pestaña Cuenta; las demás se irán agregando.
+
+```mermaid
+flowchart TD
+    A([Inicio E]) --> B[/Elegir Configuración en la barra lateral/]
+    B --> C[Mostrar las pestañas de configuración]
+    C --> D[Pestaña Cuenta: mostrar el usuario actual<br/>y el botón Cambiar contraseña]
+    D --> E{¿Presiona<br/>Cambiar contraseña?}
+    E -- No --> H([Fin E: volver al menú])
+    E -- Sí --> F[[Cambiar contraseña<br/>diagrama D]]
+    F --> G[Volver a mostrar Configuración]
+    G --> H
+```
