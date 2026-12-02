@@ -67,6 +67,7 @@ def conectar(ruta="taller.db"):
     conn = sqlite3.connect(ruta)
     conn.row_factory = sqlite3.Row      # permite leer columnas por nombre: fila["nombre"]
     conn.executescript(TABLAS)
+    migrar(conn)
 
     total_usuarios = conn.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
     if total_usuarios == 0:
@@ -228,6 +229,7 @@ def hashear(contrasena: str, sal: str) -> str:
     )
     return hash_bytes.hex()
 
+
 def _validar_contrasena(contrasena):
     """Revisa que la contraseña cumpla las reglas; si no, lanza ValueError."""
     if not contrasena.strip():
@@ -253,7 +255,6 @@ def crear_usuario(conn, usuario, contrasena, es_default=False):
         )
     except sqlite3.IntegrityError:
         raise ValueError("Ese usuario ya existe.") from None
-
 
     conn.commit()
     return cur.lastrowid
@@ -295,3 +296,16 @@ def cambiar_contrasena(conn, usuario, actual, nueva):
         (hash_, sal, fila["id"]),
     )
     conn.commit()
+
+MIGRACIONES = []
+
+
+def migrar(conn, migraciones=MIGRACIONES):
+    """Aplica los cambios que le faltan a la base de datos, sin borrar nada."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    for numero, sql in enumerate(migraciones[version:], start=version + 1):
+        try:
+            conn.executescript(f"BEGIN;\n{sql}\nPRAGMA user_version = {numero};\nCOMMIT;")
+        except sqlite3.Error:
+            conn.rollback()
+            raise

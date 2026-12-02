@@ -5,6 +5,7 @@
 #
 # Código escrito con ayuda de IA (Claude, de Anthropic) y revisado por el equipo.
 
+import sqlite3
 import unittest
 import db
 
@@ -18,6 +19,16 @@ class PruebasTaller(unittest.TestCase):
     def setUp(self):
         self.conn = db.conectar(":memory:")
         self.cliente = db.crear_cliente(self.conn, "Ana López", "7711234567", "ana@correo.com")
+
+    def tearDown(self):
+        self.conn.close()
+
+    def _version_actual(self):
+        return self.conn.execute("PRAGMA user_version").fetchone()[0]
+
+    def _columnas_tabla(self, tabla):
+        filas = self.conn.execute(f"PRAGMA table_info({tabla})").fetchall()
+        return [fila["name"] for fila in filas]
 
     def test_registrar_orden_calcula_saldo_y_folio(self):
         folio = db.crear_orden(self.conn, self.cliente, EQUIPO)
@@ -97,11 +108,11 @@ class PruebasTaller(unittest.TestCase):
     def test_usuario_vacio(self):
         with self.assertRaises(ValueError):
             db.crear_usuario(self.conn, " ", "clave12345")
-                  
+
     def test_cambiar_contrasena(self):
         db.cambiar_contrasena(self.conn, "admin", "admin12345", "nueva_clave123")
         self.assertIsNotNone(db.verificar_login(self.conn, "admin", "nueva_clave123"))
-          
+
     def test_contrasena_vieja_deja_de_funcionar(self):
         db.cambiar_contrasena(self.conn, "admin", "admin12345", "nueva_clave123")
         self.assertIsNone(db.verificar_login(self.conn, "admin", "admin12345"))
@@ -124,6 +135,52 @@ class PruebasTaller(unittest.TestCase):
     def test_nueva_igual_a_la_actual(self):
         with self.assertRaises(ValueError):
             db.cambiar_contrasena(self.conn, "admin", "admin12345", "admin12345")
+
+    def test_migrar_agrega_columna_sin_perder_datos(self):
+        db.migrar(self.conn, ["ALTER TABLE clientes ADD COLUMN notas TEXT;"])
+        self.assertIn("notas", self._columnas_tabla("clientes"))
+        ana = db.buscar_cliente(self.conn, "7711234567")
+        self.assertIsNotNone(ana)
+        self.assertEqual(ana["nombre"], "Ana López")
+        self.assertEqual(ana["correo"], "ana@correo.com")
+        self.assertEqual(self._version_actual(), 1)
+
+    def test_migrar_no_se_aplica_dos_veces(self):
+        migraciones = ["ALTER TABLE clientes ADD COLUMN notas TEXT;"]
+        db.migrar(self.conn, migraciones)
+        db.migrar(self.conn, migraciones)
+        self.assertEqual(self._columnas_tabla("clientes").count("notas"), 1)
+        self.assertEqual(self._version_actual(), 1)
+
+    def test_migrar_solo_aplica_las_que_faltan(self):
+        m1 = "ALTER TABLE clientes ADD COLUMN notas TEXT;"
+        m2 = "ALTER TABLE clientes ADD COLUMN direccion TEXT;"
+        db.migrar(self.conn, [m1])
+        self.assertEqual(self._version_actual(), 1)
+        db.migrar(self.conn, [m1, m2])
+        columnas = self._columnas_tabla("clientes")
+        self.assertIn("notas", columnas)
+        self.assertIn("direccion", columnas)
+        self.assertEqual(self._version_actual(), 2)
+
+    def test_migracion_fallida_no_deja_cambios_a_medias(self):
+        migracion_a_medias = [
+            "ALTER TABLE clientes ADD COLUMN notas TEXT; ALTER TABLE tabla_inexistente ADD COLUMN extra TEXT;"
+        ]
+        with self.assertRaises(sqlite3.Error):
+            db.migrar(self.conn, migracion_a_medias)
+        self.assertNotIn("notas", self._columnas_tabla("clientes"))
+        self.assertEqual(self._version_actual(), 0)
+
+    def test_migracion_fallida_conserva_las_anteriores(self):
+        migraciones_con_error = [
+            "ALTER TABLE clientes ADD COLUMN notas TEXT;",
+            "ALTER TABLE tabla_inexistente ADD COLUMN extra TEXT;",
+        ]
+        with self.assertRaises(sqlite3.Error):
+            db.migrar(self.conn, migraciones_con_error)
+        self.assertIn("notas", self._columnas_tabla("clientes"))
+        self.assertEqual(self._version_actual(), 1)
 
 
 if __name__ == "__main__":
