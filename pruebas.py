@@ -1,12 +1,16 @@
-# pruebas.py: comprueba que las reglas de db.py funcionan.
+# pruebas.py: comprueba que las reglas de db.py y cifrado.py funcionan.
 #
 # Cómo correrlas:   python3 pruebas.py
-# Usan una base de datos en memoria (":memory:"), así que no tocan taller.db.
+# Usan una base de datos en memoria (":memory:") y claves/archivos temporales,
+# así que no tocan taller.db ni taller.key.
 #
 # Código escrito con ayuda de IA (Claude, de Anthropic) y revisado por el equipo.
 
+import os
 import sqlite3
+import tempfile
 import unittest
+import cifrado
 import db
 
 EQUIPO = {"tipo_servicio": "Reparación", "articulo": "Celular", "marca": "Samsung",
@@ -163,7 +167,7 @@ class PruebasTaller(unittest.TestCase):
         self.assertIn("direccion", columnas)
         self.assertEqual(self._version_actual(), 2)
 
-    def test_migracion_fallida_no_deja_cambios_a_medias(self):
+    def test_migrar_fallida_no_deja_cambios_a_medias(self):
         migracion_a_medias = [
             "ALTER TABLE clientes ADD COLUMN notas TEXT; ALTER TABLE tabla_inexistente ADD COLUMN extra TEXT;"
         ]
@@ -172,7 +176,7 @@ class PruebasTaller(unittest.TestCase):
         self.assertNotIn("notas", self._columnas_tabla("clientes"))
         self.assertEqual(self._version_actual(), 0)
 
-    def test_migracion_fallida_conserva_las_anteriores(self):
+    def test_migrar_fallida_conserva_las_anteriores(self):
         migraciones_con_error = [
             "ALTER TABLE clientes ADD COLUMN notas TEXT;",
             "ALTER TABLE tabla_inexistente ADD COLUMN extra TEXT;",
@@ -181,6 +185,51 @@ class PruebasTaller(unittest.TestCase):
             db.migrar(self.conn, migraciones_con_error)
         self.assertIn("notas", self._columnas_tabla("clientes"))
         self.assertEqual(self._version_actual(), 1)
+
+
+class PruebasCifrado(unittest.TestCase):
+
+    def setUp(self):
+        cifrado.usar_clave(cifrado.generar_clave())
+
+    def test_ida_y_vuelta(self):
+        original = "contraseña ñ 1234"
+        cifrado_valor = cifrado.cifrar(original)
+        self.assertEqual(cifrado.descifrar(cifrado_valor), original)
+
+    def test_mismo_texto_cifra_distinto(self):
+        primero = cifrado.cifrar("1234")
+        segundo = cifrado.cifrar("1234")
+        self.assertNotEqual(primero, segundo)
+
+    def test_lleva_prefijo_y_oculta_el_texto(self):
+        resultado = cifrado.cifrar("1234")
+        self.assertTrue(resultado.startswith(cifrado.PREFIJO))
+        self.assertNotIn("1234", resultado)
+        self.assertTrue(cifrado.esta_cifrado(resultado))
+        self.assertFalse(cifrado.esta_cifrado("1234"))
+
+    def test_vacio_se_queda_vacio(self):
+        self.assertEqual(cifrado.cifrar(""), "")
+        self.assertEqual(cifrado.descifrar(""), "")
+
+    def test_clave_equivocada(self):
+        secreto = cifrado.cifrar("1234")
+        cifrado.usar_clave(cifrado.generar_clave())
+        with self.assertRaises(ValueError):
+            cifrado.descifrar(secreto)
+
+    def test_texto_sin_cifrar(self):
+        with self.assertRaises(ValueError):
+            cifrado.descifrar("1234")
+
+    def test_clave_se_guarda_y_se_reutiliza(self):
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = os.path.join(carpeta, "t.key")
+            clave1 = cifrado.cargar_clave(ruta)
+            clave2 = cifrado.cargar_clave(ruta)
+            self.assertTrue(os.path.exists(ruta))
+            self.assertEqual(clave1, clave2)
 
 
 if __name__ == "__main__":

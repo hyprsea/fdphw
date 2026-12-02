@@ -8,3 +8,5 @@ __pycache__/
 venv/
 Thumbs.db
 Desktop.ini
+*.key
+*.bak

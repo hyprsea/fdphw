@@ -108,6 +108,7 @@ solo resultado). No sale en los tickets ni en el reporte de pendientes.
 | `tickets/` | Se crea sola. Los tickets de recepción y las notas de entrega. |
 | `app.py` | La versión con ventanas: login, ventana principal y sus pantallas (customtkinter). |
 | `requirements.txt` | Las bibliotecas que hay que instalar para `app.py`. |
+| `cifrado.py` | Cifra y descifra datos sensibles, como la contraseña de un equipo. Guarda la clave en `taller.key`. |
 
 ### Funciones principales
 
