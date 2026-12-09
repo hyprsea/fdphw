@@ -1,44 +1,28 @@
 # Taller: registro de órdenes de servicio
 
-Programa en Python para un taller de reparación de celulares. Tiene dos versiones que
-comparten la misma base de datos: la versión con ventanas (`app.py`, la principal) y la
-primera versión, de terminal (`taller.py`). Registra a cada cliente y cada equipo que llega, le da un **folio**, guarda el **anticipo**, lleva el **estado**
-de la reparación y el **saldo**, y al entregar calcula la **garantía**.
+Programa en Python con ventanas para un taller de reparación de celulares. Registra a cada
+cliente y cada equipo que llega, le da un **folio**, guarda el **anticipo**, lleva el
+**estado** de la reparación y el **saldo**, y al entregar calcula la **garantía** e imprime la
+nota. La contraseña de cada equipo se guarda cifrada.
 
-Proyecto de Fundamentos de Programación · UPP · Grupo TIID0102.
+Proyecto final de **Fundamentos de Programación** · Universidad Politécnica de Pachuca ·
+Ingeniería en Tecnologías de la Información e Innovación Digital · Grupo TIID0102.
 
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- 📱 Taller de reparación  ·  Menú principal
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📄 **[Reporte del proyecto final (PDF)](docs/reporte-final.pdf)**: requerimientos, diseño,
+40 casos de prueba, 30 pruebas de escritorio con capturas, depuración de pseudocódigos y
+resultados antes y después.
 
-   1  Registrar orden
-   2  Consultar orden
-   3  Actualizar estado
-   4  Registrar pago
-   5  Entregar equipo
-   6  Órdenes pendientes
-   0  Salir
-
- 3 órdenes pendientes
-
- Elige una opción:
-```
+![Pantalla de Inicio](docs/img/inicio.png)
 
 ## 1. Qué necesitas
 
-**Python 3.10 o más nuevo** (`cryptography` ya no funciona con 3.8) y dos bibliotecas que se instalan una sola vez:
+**Python 3.10 o más nuevo** y dos bibliotecas que se instalan una sola vez:
 `customtkinter` (las ventanas) y `cryptography` (cifra la contraseña de los equipos).
 La base de datos (`sqlite3`) viene incluida en Python.
 
 ```sh
+python3 --version            # en Windows: python --version
 pip install -r requirements.txt
-```
-
-Para revisar que lo tienes, abre una terminal y escribe:
-
-```sh
-python3 --version        # en Windows: python --version
 ```
 
 ## 2. Descargar el programa
@@ -53,29 +37,17 @@ cd fdphw
 ## 3. Abrir el programa
 
 ```sh
-python3 taller.py        # en Windows: python taller.py
+python3 app.py               # en Windows: python app.py
 ```
 
-La primera vez se crean `taller.db` (ahí se guarda todo) y `taller.key` (la clave que cifra
-las contraseñas de los equipos), siempre en la carpeta del programa, aunque lo abras desde
-otra carpeta. Si cierras el programa, los datos siguen ahí la próxima vez.
+Al abrirlo pide usuario y contraseña. La primera vez se crea el usuario `admin` con la
+contraseña `admin12345`; un aviso en Inicio te lleva a **Configuración** para cambiarla.
+Después de 5 intentos fallidos, el botón Entrar se apaga 30 segundos.
 
-En Windows usa **Windows Terminal** para que se vean los colores.
+La primera vez también se crean `taller.db` (ahí se guarda todo) y `taller.key` (la clave
+que cifra las contraseñas de los equipos), siempre en la carpeta del programa.
 
-### 3.1 Versión con ventanas (la principal)
-
-```sh
-python3 app.py        # en Windows: python app.py
-```
-
-Al abrirla pide usuario y contraseña. Después de 5 intentos fallidos, el botón Entrar se
-apaga 30 segundos. La primera vez se crea el usuario `admin` con la
-contraseña `admin12345` (se cambian en `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT`, en `db.py`).
-
-**Configuración:** reúne las opciones del programa. Por ahora permite cambiar la contraseña del usuario. Si aún usas la contraseña de fábrica (admin12345), un aviso en Inicio te lleva ahí.
-
-Las dos versiones hacen lo mismo y usan la misma base de datos (`taller.db`) y los mismos
-tickets. Secciones de la barra lateral:
+## 4. Cómo se usa
 
 | Sección | Qué hace |
 |---|---|
@@ -88,9 +60,22 @@ tickets. Secciones de la barra lateral:
 | **Pendientes** | Tabla de lo que falta por entregar y el total por cobrar. |
 | **Configuración** | Cambiar la contraseña del usuario. |
 
-## 4. Cómo se usa, paso a paso
+![Consultar orden](docs/img/consultar.png)
 
-Escribe el número de la opción y presiona Enter. Al terminar cada opción, Enter te regresa al menú.
+Los tickets de recepción y las notas de entrega se guardan como texto en la carpeta
+`tickets/` (por ejemplo `tickets/folio-0001-recepcion.txt`). Ábrelos y mándalos a imprimir.
+
+**Privacidad:** la contraseña del equipo se guarda **cifrada** en `taller.db` y solo aparece
+en *Consultar orden*. No sale en los tickets ni en Pendientes.
+
+### Versión de terminal (la primera versión)
+
+`taller.py` hace lo mismo desde la terminal, con un menú numerado, y usa la misma base de
+datos. En Windows usa **Windows Terminal** para que se vean los colores.
+
+```sh
+python3 taller.py
+```
 
 | Opción | Qué hace | Qué te pide |
 |---|---|---|
@@ -102,31 +87,21 @@ Escribe el número de la opción y presiona Enter. Al terminar cada opción, Ent
 | **6 Órdenes pendientes** | Lista lo que no se ha entregado y el total por cobrar. | Nada. |
 | **0 Salir** | Cierra la base de datos y sale. `Ctrl-C` también sale sin perder datos. | Nada. |
 
-Los tickets se guardan como texto en la carpeta `tickets/` (por ejemplo
-`tickets/folio-0001-recepcion.txt`). Ábrelos y mándalos a imprimir.
-
-**Privacidad:** la contraseña del equipo se guarda **cifrada** en `taller.db` y solo aparece
-al consultar una orden (opción 2 con un solo resultado). No sale en los tickets ni en el
-reporte de pendientes. Si la base tenía contraseñas guardadas sin cifrar, se cifran solas
-la próxima vez que se abre el programa.
-
 ## 5. Qué hace cada archivo
 
 | Archivo | Para qué sirve |
 |---|---|
-| `taller.py` | El programa principal: el menú y una función por cada opción. Sigue los diagramas de flujo. |
-| `db.py` | Todo lo de la base de datos: crear las tablas, guardar, buscar y las reglas (el anticipo no puede ser mayor al costo, no se entrega si debe, etc.). No dibuja nada. |
-| `ui.py` | Cómo se ve en la terminal: encabezado, colores, tablas y las funciones que piden datos. |
-| `pruebas.py` | Pruebas automáticas de las reglas de `db.py`. |
-| `docs/diagramas.md` | Diagramas de flujo (general, A y B) en Mermaid. |
-| `docs/pruebas.md` | Pruebas y depuración: pseudocódigo, pruebas de escritorio, rastreo de variables, análisis de diagramas y pruebas de diseño. |
-| `docs/reporte-final.pdf` | Reporte final del proyecto: las seis etapas de la metodología, quién hizo qué y uso de IA. |
-| `taller.db` | Se crea solo. Es la base de datos con los clientes, órdenes y pagos. |
-| `taller.key` | Se crea solo. La clave que cifra las contraseñas de los equipos. No se sube a GitHub. |
-| `tickets/` | Se crea sola. Los tickets de recepción y las notas de entrega. |
-| `app.py` | La versión con ventanas: login, ventana principal y sus pantallas (customtkinter). |
-| `requirements.txt` | Las bibliotecas que hay que instalar para `app.py`. |
+| `app.py` | **El programa principal**, con ventanas: login, barra lateral y una pantalla por sección (customtkinter). |
+| `db.py` | Todo lo de la base de datos y las reglas (el anticipo no puede ser mayor al costo, no se entrega si debe, etc.). No dibuja nada. |
 | `cifrado.py` | Cifra y descifra la contraseña de cada equipo (la usa `db.py`). Guarda la clave en `taller.key`. |
+| `taller.py` | La versión de terminal: el menú y una función por cada opción. También escribe los tickets. |
+| `ui.py` | Cómo se ve la versión de terminal: encabezado, colores, tablas y las funciones que piden datos. |
+| `pruebas.py` | 41 pruebas automáticas de las reglas de `db.py` y `cifrado.py`. |
+| `requirements.txt` | Las bibliotecas que hay que instalar. |
+| `docs/reporte-final.pdf` | Reporte del proyecto final. |
+| `docs/diagramas.md` | Diagramas de flujo del programa en Mermaid. |
+| `docs/pruebas.md` | Pseudocódigo, pruebas de escritorio, rastreo de variables y análisis de diagramas. |
+| `taller.db`, `taller.key`, `tickets/` | Se crean solos. No se suben a GitHub. |
 
 ### Funciones principales
 
@@ -197,15 +172,25 @@ contraseñas de los equipos. Para restaurar, pon las copias en la carpeta del pr
 
 ## 8. Ajustes
 
-- **Días de garantía:** `DIAS_GARANTIA` en `db.py` (30 por ahora, por confirmar con el taller).
-- **Nombre del taller en pantalla:** `NOMBRE_TALLER` en `ui.py`.
-- **Estados y tipos de servicio:** las listas `ESTADOS` y `SERVICIOS` en `db.py`.
-- **Usuario y contraseña inicial:** `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT` en `db.py` (por ahora admin y admin12345). La función cambiar_contrasena() permite cambiarla.
+- **Días de garantía:** `DIAS_GARANTIA` en `db.py` (30 días).
+- **Estados, tipos de servicio y formas de pago:** las listas `ESTADOS`, `SERVICIOS` y `FORMAS_PAGO` en `db.py`.
+- **Usuario y contraseña inicial:** `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT` en `db.py`.
+- **Nombre del taller en la terminal:** `NOMBRE_TALLER` en `ui.py`.
+
+## Equipo
+
+| Integrante | Aportación |
+|---|---|
+| Villegas González Diego Iván | Organización del proyecto, entregas y documentación. |
+| Islas Sánchez Luis Enrique | Código: inicio de sesión, contraseñas, versión con ventanas, migraciones y cifrado. |
+| Otamendi Villanueva Santiago | Revisiones del código y de los entregables. |
+| Pérez Castañeda Diego | Diagramas de flujo. |
+| Hernández Galeana Milka Shalltiel | Participó en la lluvia de ideas. No se logró una comunicación efectiva con ella a pesar de intentarlo en repetidas ocasiones. |
+| Claude (IA de Anthropic) | Escritura y revisión del código, a partir de los requisitos, el plan y los diagramas del equipo. |
 
 ## Uso de inteligencia artificial
 
-El **código** de este repositorio (`taller.py`, `db.py`, `ui.py`, `pruebas.py`) se escribió con
-ayuda de IA (Claude, de Anthropic) a partir de los requisitos y los diagramas de flujo del
-equipo, y el equipo lo revisó y probó. Las correcciones del 9 de diciembre de 2026 en
-`app.py` y `cifrado.py` también se hicieron con ayuda de IA. Cada archivo lo indica en su
+El **código** de este repositorio se escribió y revisó con ayuda de IA (Claude, de Anthropic)
+a partir de los requisitos y los diagramas de flujo del equipo; el equipo lo revisó y probó.
+La planeación y las decisiones del proyecto son del equipo. Cada archivo lo indica en su
 encabezado.
