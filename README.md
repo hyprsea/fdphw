@@ -74,10 +74,19 @@ contraseña `admin12345` (se cambian en `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT`
 
 **Configuración:** reúne las opciones del programa. Por ahora permite cambiar la contraseña del usuario. Si aún usas la contraseña de fábrica (admin12345), un aviso en Inicio te lleva ahí.
 
-La versión de terminal (`taller.py`) sigue siendo la versión completa mientras se terminan
-las pantallas de la versión con ventanas. Las dos usan la misma base de datos (`taller.db`).
+Las dos versiones hacen lo mismo y usan la misma base de datos (`taller.db`) y los mismos
+tickets. Secciones de la barra lateral:
 
-**Pantallas disponibles por ahora:** Inicio de sesión, Inicio (resumen de órdenes pendientes, listas para entregar y saldo por cobrar) y Configuración. Las demás secciones se irán agregando.
+| Sección | Qué hace |
+|---|---|
+| **Inicio** | Resumen: órdenes pendientes, listas para entregar y saldo por cobrar. |
+| **Registrar orden** | Escribe el teléfono y presiona Enter: si el cliente existe, llena su nombre y correo. Llena los datos del equipo y presiona *Guardar orden*. Genera el folio y el ticket. |
+| **Consultar orden** | Busca por folio, nombre, teléfono o IMEI. Si hay varias, presiona un folio para ver todos sus datos (aquí, y solo aquí, se ve la contraseña del equipo). |
+| **Actualizar estado** | Escribe el folio, *Buscar*, elige el estado nuevo y *Guardar estado*. |
+| **Registrar pago** | Escribe el folio, *Buscar*, el monto y la forma de pago, y *Guardar pago*. |
+| **Entregar equipo** | Escribe el folio y *Buscar*. Si está Listo y debe algo, *Cobrar y entregar* cobra el saldo y entrega; si no debe, *Entregar*. Genera la nota con la garantía. |
+| **Pendientes** | Tabla de lo que falta por entregar y el total por cobrar. |
+| **Configuración** | Cambiar la contraseña del usuario. |
 
 ## 4. Cómo se usa, paso a paso
 
@@ -111,6 +120,7 @@ la próxima vez que se abre el programa.
 | `pruebas.py` | Pruebas automáticas de las reglas de `db.py`. |
 | `docs/diagramas.md` | Diagramas de flujo (general, A y B) en Mermaid. |
 | `docs/pruebas.md` | Pruebas y depuración: pseudocódigo, pruebas de escritorio, rastreo de variables, análisis de diagramas y pruebas de diseño. |
+| `docs/reporte-final.pdf` | Reporte final del proyecto: las seis etapas de la metodología, quién hizo qué y uso de IA. |
 | `taller.db` | Se crea solo. Es la base de datos con los clientes, órdenes y pagos. |
 | `taller.key` | Se crea solo. La clave que cifra las contraseñas de los equipos. No se sube a GitHub. |
 | `tickets/` | Se crea sola. Los tickets de recepción y las notas de entrega. |

@@ -15,15 +15,14 @@ import db
 import ui
 
 CARPETA_TICKETS = os.path.join(db.CARPETA, "tickets")   # junto al programa
-FORMAS_PAGO = ["Efectivo", "Transferencia", "Tarjeta"]
 
 
 # ---------------------------------------------------------------- tickets
 
-def guardar_ticket(orden, titulo, tipo, extra=()):
-    """Escribe el ticket en tickets/folio-0001-recepcion.txt para poder imprimirlo.
+def escribir_ticket(orden, titulo, tipo, extra=()):
+    """Escribe el ticket en tickets/folio-0001-recepcion.txt y regresa (ruta, líneas).
 
-    La contraseña del equipo NO se incluye en el ticket.
+    No imprime nada, así que también lo usa app.py. La contraseña del equipo NO se incluye.
     """
     lineas = [
         "TALLER DE REPARACIÓN",
@@ -51,6 +50,12 @@ def guardar_ticket(orden, titulo, tipo, extra=()):
     ruta = os.path.join(CARPETA_TICKETS, nombre)
     with open(ruta, "w", encoding="utf-8") as f:
         f.write("\n".join(lineas) + "\n")
+    return ruta, lineas
+
+
+def guardar_ticket(orden, titulo, tipo, extra=()):
+    """Escribe el ticket y lo muestra en la terminal."""
+    ruta, lineas = escribir_ticket(orden, titulo, tipo, extra)
     print()
     for linea in lineas:
         print("   " + linea)
@@ -119,7 +124,7 @@ def opcion_registrar():
         if datos["anticipo"] <= datos["costo_estimado"]:
             break
         ui.error("El anticipo no puede ser mayor al costo. Vuelve a escribirlos.")
-    datos["tipo_anticipo"] = ui.elegir("Forma del anticipo", FORMAS_PAGO)
+    datos["tipo_anticipo"] = ui.elegir("Forma del anticipo", db.FORMAS_PAGO)
 
     try:
         folio = db.crear_orden(CONN, id_cliente, datos)
@@ -175,7 +180,7 @@ def opcion_pago():
             ui.ok("Esta orden ya está pagada.")
         else:
             monto = ui.pedir_numero("Monto del pago", minimo=0.01)
-            forma = ui.elegir("Forma de pago", FORMAS_PAGO)
+            forma = ui.elegir("Forma de pago", db.FORMAS_PAGO)
             try:
                 saldo = db.registrar_pago(CONN, orden["folio"], monto, forma)
                 ui.ok(f"Pago guardado. Saldo nuevo: ${saldo:,.2f}")
@@ -200,7 +205,7 @@ def opcion_entregar():
         if monto > orden["saldo"]:
             ui.error("El pago es mayor al saldo.")
             continue
-        forma = ui.elegir("Forma de pago", FORMAS_PAGO)
+        forma = ui.elegir("Forma de pago", db.FORMAS_PAGO)
         try:
             db.registrar_pago(CONN, orden["folio"], monto, forma)
         except ValueError as e:
