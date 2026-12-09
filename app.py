@@ -592,7 +592,7 @@ class App(ctk.CTk):
             self.datos_orden(zona, orden)
             mensaje = self.aviso(zona)
             if orden["estado"] == "Entregado":
-                self.decir(mensaje, f"Ya se entregó el {orden['fecha_entrega']}.", bien=False)
+                self.decir(mensaje, f"Este equipo se entregó el {orden['fecha_entrega']}.")
                 return
             if orden["estado"] != "Listo":
                 self.decir(mensaje, f"El equipo aún no está listo (estado: {orden['estado']}).",
