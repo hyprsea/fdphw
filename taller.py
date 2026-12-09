@@ -14,7 +14,8 @@ import os
 import db
 import ui
 
-CARPETA_TICKETS = "tickets"
+CARPETA_TICKETS = os.path.join(db.CARPETA, "tickets")   # junto al programa
+FORMAS_PAGO = ["Efectivo", "Transferencia", "Tarjeta"]
 
 
 # ---------------------------------------------------------------- tickets
@@ -80,7 +81,8 @@ def mostrar_orden(orden):
 def pedir_folio():
     """Pide un folio y regresa la orden, o None si no existe (con su mensaje)."""
     texto = ui.pedir("Folio", obligatorio=True)
-    orden = db.obtener_orden(CONN, int(texto)) if texto.isdigit() else None
+    folio = db.a_folio(texto)
+    orden = db.obtener_orden(CONN, folio) if folio is not None else None
     if orden is None:
         ui.error("Folio no encontrado.")
     return orden
@@ -117,10 +119,13 @@ def opcion_registrar():
         if datos["anticipo"] <= datos["costo_estimado"]:
             break
         ui.error("El anticipo no puede ser mayor al costo. Vuelve a escribirlos.")
-    datos["tipo_anticipo"] = ui.elegir("Forma del anticipo",
-                                       ["Efectivo", "Transferencia", "Tarjeta"])
+    datos["tipo_anticipo"] = ui.elegir("Forma del anticipo", FORMAS_PAGO)
 
-    folio = db.crear_orden(CONN, id_cliente, datos)
+    try:
+        folio = db.crear_orden(CONN, id_cliente, datos)
+    except ValueError as e:
+        ui.error(str(e))
+        return ui.pausa()
     ui.ok(f"Orden guardada con folio {folio:04d}.")
     guardar_ticket(db.obtener_orden(CONN, folio), "Ticket de recepción", "recepcion")
     ui.pausa()
@@ -135,7 +140,7 @@ def opcion_consultar():
         ui.error("Sin resultados.")
     elif len(ordenes) == 1:
         print()
-        mostrar_orden(db.obtener_orden(CONN, ordenes[0]["folio"]))
+        mostrar_orden(db.obtener_orden(CONN, ordenes[0]["folio"]))   # trae la contraseña descifrada
     else:
         print()
         ui.tabla(["Folio", "Cliente", "Equipo", "Estado", "Saldo"],
@@ -170,7 +175,7 @@ def opcion_pago():
             ui.ok("Esta orden ya está pagada.")
         else:
             monto = ui.pedir_numero("Monto del pago", minimo=0.01)
-            forma = ui.elegir("Forma de pago", ["Efectivo", "Transferencia", "Tarjeta"])
+            forma = ui.elegir("Forma de pago", FORMAS_PAGO)
             try:
                 saldo = db.registrar_pago(CONN, orden["folio"], monto, forma)
                 ui.ok(f"Pago guardado. Saldo nuevo: ${saldo:,.2f}")
@@ -195,13 +200,17 @@ def opcion_entregar():
         if monto > orden["saldo"]:
             ui.error("El pago es mayor al saldo.")
             continue
-        forma = ui.elegir("Forma de pago", ["Efectivo", "Transferencia", "Tarjeta"])
+        forma = ui.elegir("Forma de pago", FORMAS_PAGO)
         try:
             db.registrar_pago(CONN, orden["folio"], monto, forma)
         except ValueError as e:
             ui.error(str(e))
         orden = db.obtener_orden(CONN, orden["folio"])
-    fin = db.entregar(CONN, orden["folio"])
+    try:
+        fin = db.entregar(CONN, orden["folio"])
+    except ValueError as e:
+        ui.error(str(e))
+        return ui.pausa()
     ui.ok(f"Equipo entregado. Garantía hasta el {fin}.")
     entregada = db.obtener_orden(CONN, orden["folio"])
     guardar_ticket(entregada, "Nota de entrega", "entrega",
@@ -228,15 +237,15 @@ def opcion_pendientes():
 
 # ---------------------------------------------------------------- menú principal
 
-MENU = [
-    ("1", "Registrar orden", opcion_registrar),
-    ("2", "Consultar orden", opcion_consultar),
-    ("3", "Actualizar estado", opcion_estado),
-    ("4", "Registrar pago", opcion_pago),
-    ("5", "Entregar equipo", opcion_entregar),
-    ("6", "Órdenes pendientes", opcion_pendientes),
-    ("0", "Salir", None),
-]
+MENU = {
+    "1": ("Registrar orden", opcion_registrar),
+    "2": ("Consultar orden", opcion_consultar),
+    "3": ("Actualizar estado", opcion_estado),
+    "4": ("Registrar pago", opcion_pago),
+    "5": ("Entregar equipo", opcion_entregar),
+    "6": ("Órdenes pendientes", opcion_pendientes),
+    "0": ("Salir", None),
+}
 
 
 def main():
@@ -247,24 +256,24 @@ def main():
     try:
         while True:
             ui.pantalla("Menú principal")
-            for tecla, texto, _ in MENU:
+            for tecla, (texto, _) in MENU.items():
                 print(f"   {ui.NEGRITA}{tecla}{ui.NORMAL}  {texto}")
-            print(f"\n {ui.TENUE}{len(db.pendientes(CONN))} órdenes pendientes{ui.NORMAL}")
+            # solo cuenta en SQL, sin traer todas las órdenes
+            print(f"\n {ui.TENUE}{db.resumen(CONN)['pendientes']} órdenes pendientes{ui.NORMAL}")
             opcion = input("\n Elige una opción: ").strip()
-            accion = next((a for t, _, a in MENU if t == opcion), "no existe")
             if opcion == "0":
                 break
-            if accion == "no existe":
+            if opcion in MENU:
+                MENU[opcion][1]()
+            else:
                 ui.error("Opción no válida.")
                 ui.pausa()
-            else:
-                accion()
     except (KeyboardInterrupt, EOFError):
         pass                          # Ctrl-C también cierra el programa sin errores
     finally:
         CONN.close()                  # guardar cambios y cerrar la base de datos
         ui.terminar()
-    print("Datos guardados en taller.db. ¡Hasta luego!")
+    print(f"Datos guardados en {db.RUTA_DB}. ¡Hasta luego!")
 
 
 if __name__ == "__main__":

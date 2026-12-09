@@ -1,7 +1,8 @@
 # Taller: registro de órdenes de servicio
 
-Programa de terminal en Python para un taller de reparación de celulares. Registra a cada
-cliente y cada equipo que llega, le da un **folio**, guarda el **anticipo**, lleva el **estado**
+Programa en Python para un taller de reparación de celulares. Tiene dos versiones que
+comparten la misma base de datos: la versión con ventanas (`app.py`, la principal) y la
+primera versión, de terminal (`taller.py`). Registra a cada cliente y cada equipo que llega, le da un **folio**, guarda el **anticipo**, lleva el **estado**
 de la reparación y el **saldo**, y al entregar calcula la **garantía**.
 
 Proyecto de Fundamentos de Programación · UPP · Grupo TIID0102.
@@ -26,8 +27,13 @@ Proyecto de Fundamentos de Programación · UPP · Grupo TIID0102.
 
 ## 1. Qué necesitas
 
-Solo **Python 3.8 o más nuevo**. No hay que instalar nada más: la base de datos (`sqlite3`)
-viene incluida en Python.
+**Python 3.10 o más nuevo** (`cryptography` ya no funciona con 3.8) y dos bibliotecas que se instalan una sola vez:
+`customtkinter` (las ventanas) y `cryptography` (cifra la contraseña de los equipos).
+La base de datos (`sqlite3`) viene incluida en Python.
+
+```sh
+pip install -r requirements.txt
+```
 
 Para revisar que lo tienes, abre una terminal y escribe:
 
@@ -50,22 +56,20 @@ cd fdphw
 python3 taller.py        # en Windows: python taller.py
 ```
 
-La primera vez se crea el archivo `taller.db`. Ahí se guarda todo. Si cierras el programa,
-los datos siguen ahí la próxima vez.
+La primera vez se crean `taller.db` (ahí se guarda todo) y `taller.key` (la clave que cifra
+las contraseñas de los equipos), siempre en la carpeta del programa, aunque lo abras desde
+otra carpeta. Si cierras el programa, los datos siguen ahí la próxima vez.
 
 En Windows usa **Windows Terminal** para que se vean los colores.
 
-### 3.1 Versión con ventanas (en desarrollo)
-
-Además de la versión de terminal, hay una versión con ventanas (`app.py`). Necesita
-instalar una biblioteca una sola vez:
+### 3.1 Versión con ventanas (la principal)
 
 ```sh
-pip install -r requirements.txt
-python app.py        # en Windows: python app.py
+python3 app.py        # en Windows: python app.py
 ```
 
-Al abrirla pide usuario y contraseña. La primera vez se crea el usuario `admin` con la
+Al abrirla pide usuario y contraseña. Después de 5 intentos fallidos, el botón Entrar se
+apaga 30 segundos. La primera vez se crea el usuario `admin` con la
 contraseña `admin12345` (se cambian en `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT`, en `db.py`).
 
 **Configuración:** reúne las opciones del programa. Por ahora permite cambiar la contraseña del usuario. Si aún usas la contraseña de fábrica (admin12345), un aviso en Inicio te lleva ahí.
@@ -73,7 +77,7 @@ contraseña `admin12345` (se cambian en `USUARIO_DEFAULT` y `CONTRASENA_DEFAULT`
 La versión de terminal (`taller.py`) sigue siendo la versión completa mientras se terminan
 las pantallas de la versión con ventanas. Las dos usan la misma base de datos (`taller.db`).
 
-**Pantallas disponibles por ahora:** Inicio de sesión e Inicio (resumen de órdenes pendientes, listas para entregar y saldo por cobrar). Las demás secciones se irán agregando.
+**Pantallas disponibles por ahora:** Inicio de sesión, Inicio (resumen de órdenes pendientes, listas para entregar y saldo por cobrar) y Configuración. Las demás secciones se irán agregando.
 
 ## 4. Cómo se usa, paso a paso
 
@@ -92,8 +96,10 @@ Escribe el número de la opción y presiona Enter. Al terminar cada opción, Ent
 Los tickets se guardan como texto en la carpeta `tickets/` (por ejemplo
 `tickets/folio-0001-recepcion.txt`). Ábrelos y mándalos a imprimir.
 
-**Privacidad:** la contraseña del equipo solo aparece al consultar una orden (opción 2 con un
-solo resultado). No sale en los tickets ni en el reporte de pendientes.
+**Privacidad:** la contraseña del equipo se guarda **cifrada** en `taller.db` y solo aparece
+al consultar una orden (opción 2 con un solo resultado). No sale en los tickets ni en el
+reporte de pendientes. Si la base tenía contraseñas guardadas sin cifrar, se cifran solas
+la próxima vez que se abre el programa.
 
 ## 5. Qué hace cada archivo
 
@@ -106,10 +112,11 @@ solo resultado). No sale en los tickets ni en el reporte de pendientes.
 | `docs/diagramas.md` | Diagramas de flujo (general, A y B) en Mermaid. |
 | `docs/pruebas.md` | Pruebas y depuración: pseudocódigo, pruebas de escritorio, rastreo de variables, análisis de diagramas y pruebas de diseño. |
 | `taller.db` | Se crea solo. Es la base de datos con los clientes, órdenes y pagos. |
+| `taller.key` | Se crea solo. La clave que cifra las contraseñas de los equipos. No se sube a GitHub. |
 | `tickets/` | Se crea sola. Los tickets de recepción y las notas de entrega. |
 | `app.py` | La versión con ventanas: login, ventana principal y sus pantallas (customtkinter). |
 | `requirements.txt` | Las bibliotecas que hay que instalar para `app.py`. |
-| `cifrado.py` | Cifra y descifra datos sensibles, como la contraseña de un equipo. Guarda la clave en `taller.key`. |
+| `cifrado.py` | Cifra y descifra la contraseña de cada equipo (la usa `db.py`). Guarda la clave en `taller.key`. |
 
 ### Funciones principales
 
@@ -130,14 +137,16 @@ solo resultado). No sale en los tickets ni en el reporte de pendientes.
 
 | Función | Qué hace |
 |---|---|
-| `conectar()` | Abre `taller.db` y crea las tablas `clientes`, `ordenes` y `pagos` si no existen. |
+| `conectar()` | Abre `taller.db`, crea las tablas si no existen, aplica las migraciones y cifra las contraseñas viejas. |
+| `a_numero()` / `a_folio()` | Convierten lo que escribe el usuario en cantidad o folio, con mensajes de error en español. |
 | `buscar_cliente()` / `crear_cliente()` | Encuentra a un cliente por teléfono o lo da de alta. |
-| `crear_orden()` | Valida los datos, calcula `saldo = costo − anticipo`, asigna folio y estado "Recibido". |
-| `obtener_orden()` / `buscar_ordenes()` | Busca por folio, nombre, teléfono o IMEI. |
+| `crear_orden()` | Valida los datos, calcula `saldo = costo − anticipo`, cifra la contraseña del equipo, asigna folio y estado "Recibido". |
+| `obtener_orden()` / `buscar_ordenes()` | Busca por folio, nombre, teléfono o IMEI. `obtener_orden()` es la única que regresa la contraseña descifrada. |
 | `cambiar_estado()` | Cambia el estado (menos "Entregado", que solo pone `entregar()`). |
 | `registrar_pago()` | Guarda el pago en `pagos` y baja el saldo. No deja pagar de más. |
 | `entregar()` | Solo si está "Listo" y el saldo es 0: marca "Entregado" y calcula el fin de garantía. |
 | `pendientes()` | Todas las órdenes sin entregar. |
+| `resumen()` | En una sola consulta: cuántas órdenes faltan, cuántas están listas y cuánto falta por cobrar (Inicio y menú). |
 | `nueva_sal() / hashear()`| Crean una sal aleatoria y convierten la contraseña en un hash, para no guardarla tal cual. |
 |`crear_usuario()`| Guarda un usuario nuevo (contraseña de mínimo 10 caracteres). |
 |`verificar_login()`| Revisa usuario y contraseña; devuelve el usuario o `None`. |
@@ -166,13 +175,15 @@ usuarios (id, usuario, contrasena_hash, sal, contrasena_default)
 python3 pruebas.py
 ```
 
-Corre 20 pruebas (registrar, buscar, pagos, entrega, validaciones, usuarios, contrasenas, etc) en una base de datos en
-memoria, sin tocar `taller.db`. Si todas dicen `ok`, las reglas funcionan.
+Corre 41 pruebas (registrar, buscar, pagos, entrega, validaciones, usuarios, contraseñas,
+migraciones, cifrado, etc.) en una base de datos en memoria y con una clave temporal, sin
+tocar `taller.db` ni `taller.key`. Si todas dicen `ok`, las reglas funcionan.
 
 ## 7. Respaldo
 
-Todos los datos están en un solo archivo: `taller.db`. Para respaldar, cópialo a una USB o a la
-nube al final del día. Para restaurar, pon la copia en la carpeta del programa.
+Los datos están en `taller.db` y la clave de cifrado en `taller.key`. Para respaldar, copia
+**los dos** a una USB o a la nube al final del día: sin `taller.key` no se pueden leer las
+contraseñas de los equipos. Para restaurar, pon las copias en la carpeta del programa.
 
 ## 8. Ajustes
 
@@ -185,4 +196,6 @@ nube al final del día. Para restaurar, pon la copia en la carpeta del programa.
 
 El **código** de este repositorio (`taller.py`, `db.py`, `ui.py`, `pruebas.py`) se escribió con
 ayuda de IA (Claude, de Anthropic) a partir de los requisitos y los diagramas de flujo del
-equipo, y el equipo lo revisó y probó. Cada archivo lo indica en su encabezado.
+equipo, y el equipo lo revisó y probó. Las correcciones del 9 de diciembre de 2026 en
+`app.py` y `cifrado.py` también se hicieron con ayuda de IA. Cada archivo lo indica en su
+encabezado.

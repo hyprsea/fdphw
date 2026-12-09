@@ -6,7 +6,9 @@
 #
 # Código escrito con ayuda de IA (Claude, de Anthropic) y revisado por el equipo.
 
+import math
 import os
+import re
 import shutil
 
 NEGRITA, TENUE, NORMAL = "\033[1m", "\033[2m", "\033[0m"
@@ -70,8 +72,8 @@ def pedir_numero(etiqueta, minimo=0.0):
         valor = input(f" {etiqueta}: $").replace(",", "").strip()
         try:
             numero = float(valor)
-            if numero >= minimo:
-                return numero
+            if math.isfinite(numero) and numero >= minimo:   # rechaza "inf" y "nan"
+                return round(numero, 2)
         except ValueError:
             pass
         print(f"   {ROJO}Escribe una cantidad válida (mínimo {minimo:g}).{NORMAL}")
@@ -84,7 +86,7 @@ def elegir(etiqueta, opciones):
         print(f"   {NEGRITA}{i}{NORMAL}  {op}")
     while True:
         valor = input(" > ").strip()
-        if valor.isdigit() and 1 <= int(valor) <= len(opciones):
+        if valor.isdecimal() and 1 <= int(valor) <= len(opciones):
             return opciones[int(valor) - 1]
         print(f"   {ROJO}Elige un número del 1 al {len(opciones)}.{NORMAL}")
 
@@ -110,6 +112,8 @@ def tabla(encabezados, filas):
         print(" " + linea(f))
 
 
+_COLOR = re.compile(r"\033\[[0-9;]*m")   # se compila una sola vez, no en cada celda
+
+
 def _sin_color(texto):
-    import re
-    return re.sub(r"\033\[[0-9;]*m", "", texto)
+    return _COLOR.sub("", texto)
