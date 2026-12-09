@@ -120,6 +120,7 @@ la próxima vez que se abre el programa.
 | `pruebas.py` | Pruebas automáticas de las reglas de `db.py`. |
 | `docs/diagramas.md` | Diagramas de flujo (general, A y B) en Mermaid. |
 | `docs/pruebas.md` | Pruebas y depuración: pseudocódigo, pruebas de escritorio, rastreo de variables, análisis de diagramas y pruebas de diseño. |
+| `docs/reporte-final.pdf` | Reporte final del proyecto: las seis etapas de la metodología, quién hizo qué y uso de IA. |
 | `taller.db` | Se crea solo. Es la base de datos con los clientes, órdenes y pagos. |
 | `taller.key` | Se crea solo. La clave que cifra las contraseñas de los equipos. No se sube a GitHub. |
 | `tickets/` | Se crea sola. Los tickets de recepción y las notas de entrega. |
