@@ -3,11 +3,13 @@
 # Cómo correrlo:   python app.py
 # Comparte la base de datos (taller.db) y las reglas de db.py con la versión de terminal
 #
-# Correcciones (límite de intentos de login, resumen de Inicio en una consulta) hechas
+# Correcciones (límite de intentos de login, resumen de Inicio en una consulta) y las
+# pantallas de órdenes (Registrar, Consultar, Estado, Pago, Entregar y Pendientes) hechas
 # con ayuda de IA (Claude, de Anthropic).
 
 import customtkinter as ctk
 import db
+import taller          # solo para escribir_ticket(): los tickets son iguales en las dos versiones
 
 SECCIONES = ["Inicio", "Registrar orden", "Consultar orden", "Actualizar estado",
              "Registrar pago", "Entregar equipo", "Pendientes", "Configuración"]
@@ -237,10 +239,17 @@ class App(ctk.CTk):
             font=ctk.CTkFont(size=26, weight="bold"),
         ).pack(anchor="w", padx=30, pady=(30, 20))
 
-        if nombre == "Inicio":
-            self.pantalla_inicio()
-        elif nombre == "Configuración":
-            self.pantalla_configuracion()
+        pantallas = {
+            "Inicio": self.pantalla_inicio,
+            "Registrar orden": self.pantalla_registrar,
+            "Consultar orden": self.pantalla_consultar,
+            "Actualizar estado": self.pantalla_estado,
+            "Registrar pago": self.pantalla_pago,
+            "Entregar equipo": self.pantalla_entregar,
+            "Pendientes": self.pantalla_pendientes,
+            "Configuración": self.pantalla_configuracion,
+        }
+        pantallas[nombre]()
 
     def crear_tarjeta(self, padre, titulo, valor, columna):
         tarjeta = ctk.CTkFrame(padre, corner_radius=12)
@@ -314,6 +323,324 @@ class App(ctk.CTk):
             text="Cambiar contraseña",
             command=self.abrir_cambio_contrasena,
         ).pack(side="right", padx=20, pady=18)
+
+    # ---------------------------------------------------------------- ayudas de las pantallas
+    # Las pantallas solo dibujan y leen datos; todas las reglas están en db.py.
+
+    def formulario(self, padre=None):
+        """Un marco con dos columnas (etiqueta | campo) para acomodar campos."""
+        marco = ctk.CTkFrame(padre or self.contenido, corner_radius=12)
+        marco.pack(fill="x", padx=30, pady=(0, 15))
+        marco.grid_columnconfigure(1, weight=1)
+        return marco
+
+    def campo(self, marco, fila, etiqueta, opciones=None, **kwargs):
+        """Pone una etiqueta y una caja de texto (o una lista si hay opciones) en la fila dada."""
+        ctk.CTkLabel(marco, text=etiqueta, anchor="e").grid(
+            row=fila, column=0, sticky="e", padx=(20, 10), pady=6)
+        if opciones:
+            entrada = ctk.CTkOptionMenu(marco, values=opciones)
+        else:
+            entrada = ctk.CTkEntry(marco, **kwargs)
+        entrada.grid(row=fila, column=1, sticky="ew", padx=(0, 20), pady=6)
+        return entrada
+
+    def aviso(self, padre=None):
+        """Etiqueta para mensajes de éxito (verde) o error (rojo)."""
+        etiqueta = ctk.CTkLabel(padre or self.contenido, text="", wraplength=600, justify="left")
+        etiqueta.pack(anchor="w", padx=30, pady=(0, 10))
+        return etiqueta
+
+    def decir(self, etiqueta, texto, bien=True):
+        etiqueta.configure(text=texto, text_color=("#1e7b34", "#5cd07b") if bien else "red")
+
+    def barra_folio(self, al_encontrar):
+        """Caja de folio con botón Buscar. Llama al_encontrar(orden, zona) si el folio existe.
+
+        Regresa la función buscar, para volver a mostrar la orden después de un cambio.
+        """
+        barra = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        barra.pack(fill="x", padx=30, pady=(0, 15))
+        entrada = ctk.CTkEntry(barra, placeholder_text="Folio", width=160)
+        entrada.pack(side="left")
+        zona = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        zona.pack(fill="both", expand=True)
+
+        def buscar(event=None, mensaje=""):
+            for widget in zona.winfo_children():
+                widget.destroy()
+            folio = db.a_folio(entrada.get())
+            orden = db.obtener_orden(self.conn, folio) if folio is not None else None
+            if orden is None:
+                self.decir(self.aviso(zona), "Folio no encontrado.", bien=False)
+                return
+            if mensaje:                 # por ejemplo "Pago guardado" después de guardar
+                self.decir(self.aviso(zona), mensaje)
+            al_encontrar(orden, zona)
+
+        ctk.CTkButton(barra, text="Buscar", width=100, command=buscar).pack(side="left", padx=10)
+        entrada.bind("<Return>", buscar)
+        entrada.focus()
+        return buscar
+
+    def datos_orden(self, zona, orden, con_contrasena=False):
+        """Muestra los datos de una orden. La contraseña del equipo solo en Consultar."""
+        marco = self.formulario(zona)
+        datos = [
+            ("Folio", f"{orden['folio']:04d}"), ("Estado", orden["estado"]),
+            ("Cliente", f"{orden['nombre']} · {orden['telefono']}"),
+            ("Servicio", orden["tipo_servicio"]),
+            ("Equipo", f"{orden['articulo']} {orden['marca']} {orden['modelo']}"),
+            ("IMEI", orden["imei"] or "-"), ("Accesorios", orden["accesorios"] or "-"),
+        ]
+        if con_contrasena:
+            datos.append(("Contraseña", orden["contrasena"] or "-"))
+        datos += [
+            ("Observaciones", orden["observaciones"] or "-"),
+            ("Recibido", orden["fecha_recepcion"]),
+            ("Costo", f"${orden['costo_estimado']:,.2f}"),
+            ("Anticipo", f"${orden['anticipo']:,.2f} ({orden['tipo_anticipo'] or '-'})"),
+            ("Saldo", f"${orden['saldo']:,.2f}"),
+        ]
+        if orden["fin_garantia"]:
+            datos.append(("Garantía hasta", orden["fin_garantia"]))
+        for fila, (etiqueta, valor) in enumerate(datos):
+            ctk.CTkLabel(marco, text=etiqueta, text_color=("gray40", "gray60"), anchor="e").grid(
+                row=fila, column=0, sticky="e", padx=(20, 10), pady=2)
+            ctk.CTkLabel(marco, text=valor, anchor="w").grid(
+                row=fila, column=1, sticky="w", padx=(0, 20), pady=2)
+
+    def tabla(self, padre, encabezados, filas, al_elegir=None):
+        """Tabla sencilla con desplazamiento. Si hay al_elegir, cada fila es un botón."""
+        marco = ctk.CTkScrollableFrame(padre, corner_radius=12)
+        marco.pack(fill="both", expand=True, padx=30, pady=(0, 20))
+        for columna, texto in enumerate(encabezados):
+            marco.grid_columnconfigure(columna, weight=1)
+            ctk.CTkLabel(marco, text=texto, font=ctk.CTkFont(weight="bold"), anchor="w").grid(
+                row=0, column=columna, sticky="w", padx=8, pady=(4, 8))
+        for numero, fila in enumerate(filas, start=1):
+            for columna, valor in enumerate(fila):
+                if columna == 0 and al_elegir:
+                    ctk.CTkButton(marco, text=valor, width=70,
+                                  command=lambda v=valor: al_elegir(v)).grid(
+                        row=numero, column=0, sticky="w", padx=8, pady=2)
+                else:
+                    ctk.CTkLabel(marco, text=valor, anchor="w").grid(
+                        row=numero, column=columna, sticky="w", padx=8, pady=2)
+
+    # ---------------------------------------------------------------- Registrar orden (diagrama A)
+
+    def pantalla_registrar(self):
+        desplazable = ctk.CTkScrollableFrame(self.contenido, fg_color="transparent")
+        desplazable.pack(fill="both", expand=True)
+
+        cliente = self.formulario(desplazable)
+        telefono = self.campo(cliente, 0, "Teléfono *")
+        nombre = self.campo(cliente, 1, "Nombre *")
+        correo = self.campo(cliente, 2, "Correo")
+        estado_cliente = ctk.CTkLabel(cliente, text="Escribe el teléfono y presiona Enter.",
+                                      text_color=("gray40", "gray60"))
+        estado_cliente.grid(row=3, column=1, sticky="w", pady=(0, 8))
+
+        def buscar_cliente(event=None):
+            encontrado = db.buscar_cliente(self.conn, telefono.get().strip())
+            nombre.delete(0, "end")
+            correo.delete(0, "end")
+            if encontrado:
+                nombre.insert(0, encontrado["nombre"])
+                correo.insert(0, encontrado["correo"] or "")
+                estado_cliente.configure(text="Cliente registrado.")
+            else:
+                estado_cliente.configure(text="Cliente nuevo: escribe su nombre y correo.")
+
+        telefono.bind("<Return>", buscar_cliente)
+        telefono.bind("<FocusOut>", buscar_cliente)
+
+        equipo = self.formulario(desplazable)
+        campos = {
+            "tipo_servicio": self.campo(equipo, 0, "Tipo de servicio", opciones=db.SERVICIOS),
+            "articulo": self.campo(equipo, 1, "Artículo *", placeholder_text="celular, tablet, bocina…"),
+            "marca": self.campo(equipo, 2, "Marca *"),
+            "modelo": self.campo(equipo, 3, "Modelo *"),
+            "imei": self.campo(equipo, 4, "IMEI"),
+            "accesorios": self.campo(equipo, 5, "Accesorios", placeholder_text="funda, cargador…"),
+            "contrasena": self.campo(equipo, 6, "Contraseña o patrón"),
+            "observaciones": self.campo(equipo, 7, "Observaciones", placeholder_text="falla, golpes…"),
+            "costo_estimado": self.campo(equipo, 8, "Costo estimado $ *"),
+            "anticipo": self.campo(equipo, 9, "Anticipo $"),
+            "tipo_anticipo": self.campo(equipo, 10, "Forma del anticipo", opciones=db.FORMAS_PAGO),
+        }
+        mensaje = self.aviso(desplazable)
+
+        def guardar():
+            datos = {llave: entrada.get() for llave, entrada in campos.items()}
+            datos["anticipo"] = datos["anticipo"] or 0
+            try:
+                # Igual que el diagrama A: si el teléfono ya existe se usa ese cliente,
+                # si no, se guarda el cliente nuevo y después la orden.
+                existente = db.buscar_cliente(self.conn, telefono.get().strip())
+                if existente:
+                    id_cliente = existente["id"]
+                else:
+                    id_cliente = db.crear_cliente(self.conn, nombre.get(), telefono.get(),
+                                                  correo.get())
+                folio = db.crear_orden(self.conn, id_cliente, datos)
+            except ValueError as e:
+                self.decir(mensaje, str(e), bien=False)
+                return
+            ruta, _ = taller.escribir_ticket(db.obtener_orden(self.conn, folio),
+                                             "Ticket de recepción", "recepcion")
+            self.mostrar_seccion("Registrar orden")      # deja el formulario vacío
+            self.decir(self.aviso_registro, f"Orden guardada con folio {folio:04d}. Ticket en {ruta}")
+
+        ctk.CTkButton(desplazable, text="Guardar orden", height=40, command=guardar).pack(
+            anchor="w", padx=30, pady=(0, 20))
+        self.aviso_registro = mensaje     # para avisar del folio después de limpiar el formulario
+        telefono.focus()
+
+    # ---------------------------------------------------------------- Consultar orden
+
+    def pantalla_consultar(self):
+        barra = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        barra.pack(fill="x", padx=30, pady=(0, 15))
+        entrada = ctk.CTkEntry(barra, placeholder_text="Folio, nombre, teléfono o IMEI", width=320)
+        entrada.pack(side="left")
+        zona = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        zona.pack(fill="both", expand=True)
+
+        def limpiar():
+            for widget in zona.winfo_children():
+                widget.destroy()
+
+        def ver(folio):
+            limpiar()
+            self.datos_orden(zona, db.obtener_orden(self.conn, int(folio)), con_contrasena=True)
+
+        def buscar(event=None):
+            limpiar()
+            texto = entrada.get().strip()
+            if not texto:
+                return
+            ordenes = db.buscar_ordenes(self.conn, texto)
+            if not ordenes:
+                self.decir(self.aviso(zona), "Sin resultados.", bien=False)
+            elif len(ordenes) == 1:
+                ver(ordenes[0]["folio"])
+            else:
+                self.decir(self.aviso(zona), "Presiona un folio para ver todos sus datos.")
+                self.tabla(zona, ["Folio", "Cliente", "Equipo", "Estado", "Saldo"],
+                           [[f"{o['folio']:04d}", o["nombre"], f"{o['marca']} {o['modelo']}",
+                             o["estado"], f"${o['saldo']:,.2f}"] for o in ordenes], al_elegir=ver)
+
+        ctk.CTkButton(barra, text="Buscar", width=100, command=buscar).pack(side="left", padx=10)
+        entrada.bind("<Return>", buscar)
+        entrada.focus()
+
+    # ---------------------------------------------------------------- Actualizar estado
+
+    def pantalla_estado(self):
+        def al_encontrar(orden, zona):
+            self.datos_orden(zona, orden)
+            marco = self.formulario(zona)
+            nuevo = self.campo(marco, 0, "Nuevo estado", opciones=db.ESTADOS[:-1])
+            if orden["estado"] in db.ESTADOS[:-1]:
+                nuevo.set(orden["estado"])
+            mensaje = self.aviso(zona)
+
+            def guardar():
+                try:
+                    db.cambiar_estado(self.conn, orden["folio"], nuevo.get())
+                    self.decir(mensaje, f"Folio {orden['folio']:04d}: {nuevo.get()}.")
+                except ValueError as e:
+                    self.decir(mensaje, str(e), bien=False)
+
+            ctk.CTkButton(marco, text="Guardar estado", command=guardar).grid(
+                row=1, column=1, sticky="w", pady=(0, 12))
+
+        self.barra_folio(al_encontrar)
+
+    # ---------------------------------------------------------------- Registrar pago
+
+    def pantalla_pago(self):
+        def al_encontrar(orden, zona):
+            self.datos_orden(zona, orden)
+            mensaje = self.aviso(zona)
+            if orden["saldo"] == 0:
+                self.decir(mensaje, "Esta orden ya está pagada.")
+                return
+            marco = self.formulario(zona)
+            monto = self.campo(marco, 0, "Monto $")
+            forma = self.campo(marco, 1, "Forma de pago", opciones=db.FORMAS_PAGO)
+
+            def guardar():
+                try:
+                    saldo = db.registrar_pago(self.conn, orden["folio"], monto.get(), forma.get())
+                except ValueError as e:
+                    self.decir(mensaje, str(e), bien=False)
+                    return
+                buscar(mensaje=f"Pago guardado. Saldo nuevo: ${saldo:,.2f}")   # con el saldo nuevo
+
+            ctk.CTkButton(marco, text="Guardar pago", command=guardar).grid(
+                row=2, column=1, sticky="w", pady=(0, 12))
+
+        buscar = self.barra_folio(al_encontrar)
+
+    # ---------------------------------------------------------------- Entregar equipo (diagrama B)
+
+    def pantalla_entregar(self):
+        def al_encontrar(orden, zona):
+            self.datos_orden(zona, orden)
+            mensaje = self.aviso(zona)
+            if orden["estado"] == "Entregado":
+                self.decir(mensaje, f"Ya se entregó el {orden['fecha_entrega']}.", bien=False)
+                return
+            if orden["estado"] != "Listo":
+                self.decir(mensaje, f"El equipo aún no está listo (estado: {orden['estado']}).",
+                           bien=False)
+                return
+            marco = self.formulario(zona)
+            forma = None
+            if orden["saldo"] > 0:
+                ctk.CTkLabel(marco, text=f"Antes de entregar hay que cobrar ${orden['saldo']:,.2f}.",
+                             anchor="w").grid(row=0, column=0, columnspan=2, sticky="w",
+                                              padx=20, pady=(12, 4))
+                forma = self.campo(marco, 1, "Forma de pago", opciones=db.FORMAS_PAGO)
+
+            def entregar():
+                try:
+                    if orden["saldo"] > 0:
+                        db.registrar_pago(self.conn, orden["folio"], orden["saldo"], forma.get())
+                    fin = db.entregar(self.conn, orden["folio"])
+                except ValueError as e:
+                    self.decir(mensaje, str(e), bien=False)
+                    return
+                entregada = db.obtener_orden(self.conn, orden["folio"])
+                ruta, _ = taller.escribir_ticket(
+                    entregada, "Nota de entrega", "entrega",
+                    [f"Entregado:  {entregada['fecha_entrega']}", f"Garantía:   hasta el {fin}"])
+                buscar(mensaje=f"Equipo entregado. Garantía hasta el {fin}. Nota en {ruta}")
+
+            texto = "Cobrar y entregar" if orden["saldo"] > 0 else "Entregar"
+            ctk.CTkButton(marco, text=texto, command=entregar).grid(
+                row=2, column=1, sticky="w", pady=12)
+
+        buscar = self.barra_folio(al_encontrar)
+
+    # ---------------------------------------------------------------- Pendientes
+
+    def pantalla_pendientes(self):
+        ordenes = db.pendientes(self.conn)
+        if not ordenes:
+            self.decir(self.aviso(), "No hay órdenes pendientes.")
+            return
+        resumen = db.resumen(self.conn)
+        self.decir(self.aviso(), f"{resumen['pendientes']} pendientes · saldo por cobrar "
+                                 f"${resumen['por_cobrar']:,.2f}")
+        self.tabla(self.contenido,
+                   ["Folio", "Recibido", "Cliente", "Teléfono", "Equipo", "Estado", "Saldo"],
+                   [[f"{o['folio']:04d}", o["fecha_recepcion"], o["nombre"], o["telefono"],
+                     f"{o['marca']} {o['modelo']}", o["estado"], f"${o['saldo']:,.2f}"]
+                    for o in ordenes])
 
     def abrir_cambio_contrasena(self):
         CambiarContrasena(self, self.conn, self.usuario, self.despues_de_cambiar)

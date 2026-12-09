@@ -146,7 +146,7 @@ flowchart TD
 ## Diagrama E: configuración (`pantalla_configuracion()` en `app.py`)
 
 La sección Configuración reúne las opciones del programa en pestañas. Por ahora tiene la
-pestaña Cuenta; las demás se irán agregando.
+pestaña Cuenta.
 
 ```mermaid
 flowchart TD
