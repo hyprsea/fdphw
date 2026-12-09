@@ -21,6 +21,7 @@ EQUIPO = {"tipo_servicio": "Reparación", "articulo": "Celular", "marca": "Samsu
 class PruebasTaller(unittest.TestCase):
 
     def setUp(self):
+        cifrado.usar_clave(cifrado.generar_clave())   # clave temporal: no crea taller.key
         self.conn = db.conectar(":memory:")
         self.cliente = db.crear_cliente(self.conn, "Ana López", "7711234567", "ana@correo.com")
 
@@ -82,6 +83,54 @@ class PruebasTaller(unittest.TestCase):
         self.assertEqual(orden["estado"], "Entregado")
         self.assertEqual(orden["fin_garantia"], fin)
         self.assertEqual(db.pendientes(self.conn), [])
+
+    def test_costo_que_no_es_numero_da_mensaje_en_espanol(self):
+        with self.assertRaises(ValueError) as error:
+            db.crear_orden(self.conn, self.cliente, {**EQUIPO, "costo_estimado": "abc"})
+        self.assertIn("debe ser un número", str(error.exception))
+
+    def test_costo_infinito_no_se_permite(self):
+        with self.assertRaises(ValueError):
+            db.crear_orden(self.conn, self.cliente, {**EQUIPO, "costo_estimado": "inf"})
+
+    def test_tipo_de_servicio_no_valido(self):
+        with self.assertRaises(ValueError):
+            db.crear_orden(self.conn, self.cliente, {**EQUIPO, "tipo_servicio": "Pintura"})
+
+    def test_orden_de_cliente_inexistente(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.crear_orden(self.conn, 999, EQUIPO)
+
+    def test_folio_gigante_no_truena(self):
+        self.assertIsNone(db.a_folio("99999999999999999999"))
+        self.assertIsNone(db.a_folio("²"))
+        self.assertEqual(db.a_folio("0001"), 1)
+        self.assertEqual(db.buscar_ordenes(self.conn, "99999999999999999999"), [])
+
+    def test_contrasena_del_equipo_se_guarda_cifrada(self):
+        folio = db.crear_orden(self.conn, self.cliente, EQUIPO)
+        guardada = self.conn.execute("SELECT contrasena FROM ordenes WHERE folio = ?",
+                                     (folio,)).fetchone()[0]
+        self.assertTrue(cifrado.esta_cifrado(guardada))
+        self.assertEqual(db.obtener_orden(self.conn, folio)["contrasena"], "1234")
+
+    def test_contrasenas_viejas_se_cifran(self):
+        folio = db.crear_orden(self.conn, self.cliente, EQUIPO)
+        self.conn.execute("UPDATE ordenes SET contrasena = '1234' WHERE folio = ?", (folio,))
+        db.cifrar_contrasenas_viejas(self.conn)
+        guardada = self.conn.execute("SELECT contrasena FROM ordenes").fetchone()[0]
+        self.assertTrue(cifrado.esta_cifrado(guardada))
+        self.assertEqual(db.obtener_orden(self.conn, folio)["contrasena"], "1234")
+
+    def test_resumen_de_inicio(self):
+        uno = db.crear_orden(self.conn, self.cliente, EQUIPO)             # saldo 1000
+        dos = db.crear_orden(self.conn, self.cliente, {**EQUIPO, "anticipo": 1200})
+        db.cambiar_estado(self.conn, dos, "Listo")
+        self.assertEqual(db.resumen(self.conn),
+                         {"pendientes": 2, "listas": 1, "por_cobrar": 1000})
+        db.entregar(self.conn, dos)
+        self.assertEqual(db.resumen(self.conn)["pendientes"], 1)
+        self.assertEqual(uno, 1)
 
     def test_admin_inicial_existe(self):
         usuario = db.verificar_login(self.conn, "admin", "admin12345")

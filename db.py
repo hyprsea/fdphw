@@ -6,10 +6,16 @@
 # Código escrito con ayuda de IA (Claude, de Anthropic) y revisado por el equipo.
 
 import hashlib
-import os
 import hmac
+import math
+import os
 import sqlite3
 from datetime import date, timedelta
+
+import cifrado
+
+CARPETA = os.path.dirname(os.path.abspath(__file__))   # la carpeta del programa
+RUTA_DB = os.path.join(CARPETA, "taller.db")           # la base siempre queda junto al programa
 
 ESTADOS = ["Recibido", "En revisión", "En reparación", "Listo", "Entregado"]
 SERVICIOS = ["Reparación", "Software", "IoT"]
@@ -59,21 +65,47 @@ CREATE TABLE IF NOT EXISTS usuarios (
     sal                     TEXT NOT NULL,
     contrasena_default      INTEGER NOT NULL DEFAULT 1
 );
+CREATE INDEX IF NOT EXISTS idx_ordenes_cliente ON ordenes(id_cliente);
+CREATE INDEX IF NOT EXISTS idx_ordenes_estado  ON ordenes(estado);
+CREATE INDEX IF NOT EXISTS idx_pagos_folio     ON pagos(folio);
 """
 
 
-def conectar(ruta="taller.db"):
+def conectar(ruta=RUTA_DB):
     """Abre el archivo de la base de datos (lo crea si no existe) y crea las tablas."""
     conn = sqlite3.connect(ruta)
     conn.row_factory = sqlite3.Row      # permite leer columnas por nombre: fila["nombre"]
+    conn.execute("PRAGMA foreign_keys = ON")   # no deja guardar una orden de un cliente que no existe
     conn.executescript(TABLAS)
     migrar(conn)
+    cifrar_contrasenas_viejas(conn)
 
     total_usuarios = conn.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
     if total_usuarios == 0:
         crear_usuario(conn, USUARIO_DEFAULT, CONTRASENA_DEFAULT, es_default=True)
 
     return conn
+
+
+# ---------------------------------------------------------------- ayudas
+
+def a_numero(valor, nombre):
+    """Convierte un texto o número a cantidad con 2 decimales; si no se puede, ValueError en español."""
+    try:
+        numero = float(str(valor).replace(",", "").replace("$", "").strip())
+    except ValueError:
+        raise ValueError(f"El {nombre} debe ser un número.") from None
+    if not math.isfinite(numero):              # "inf" o "nan" no son cantidades
+        raise ValueError(f"El {nombre} debe ser un número.")
+    return round(numero, 2)
+
+
+def a_folio(texto):
+    """Regresa el folio como número entero, o None si el texto no es un folio válido."""
+    texto = str(texto).strip()
+    if texto.isdecimal() and len(texto) <= 9:   # evita números gigantes que SQLite no acepta
+        return int(texto)
+    return None
 
 
 # ---------------------------------------------------------------- clientes
@@ -101,11 +133,16 @@ def crear_orden(conn, id_cliente, datos):
     `datos` es un diccionario con las llaves de la tabla ordenes
     (tipo_servicio, articulo, marca, modelo, costo_estimado, anticipo, ...).
     """
+    texto = {c: str(datos.get(c) or "").strip() for c in
+             ("tipo_servicio", "articulo", "marca", "modelo", "imei", "accesorios",
+              "contrasena", "observaciones", "tipo_anticipo")}
     for campo in ("tipo_servicio", "articulo", "marca", "modelo"):
-        if not str(datos.get(campo, "")).strip():
+        if not texto[campo]:
             raise ValueError("Faltan datos: " + campo.replace("_", " "))
-    costo = float(datos["costo_estimado"])
-    anticipo = float(datos["anticipo"])
+    if texto["tipo_servicio"] not in SERVICIOS:
+        raise ValueError("Tipo de servicio no válido.")
+    costo = a_numero(datos.get("costo_estimado"), "costo")
+    anticipo = a_numero(datos.get("anticipo"), "anticipo")
     if costo < 0 or anticipo < 0:
         raise ValueError("El costo y el anticipo no pueden ser negativos.")
     if anticipo > costo:
@@ -116,28 +153,40 @@ def crear_orden(conn, id_cliente, datos):
                accesorios, contrasena, observaciones, costo_estimado, anticipo,
                tipo_anticipo, saldo, estado, fecha_recepcion)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (id_cliente, datos["tipo_servicio"], datos["articulo"], datos["marca"],
-         datos["modelo"], datos.get("imei", ""), datos.get("accesorios", ""),
-         datos.get("contrasena", ""), datos.get("observaciones", ""),
-         costo, anticipo, datos.get("tipo_anticipo", ""),
+        (id_cliente, texto["tipo_servicio"], texto["articulo"], texto["marca"],
+         texto["modelo"], texto["imei"], texto["accesorios"],
+         cifrado.cifrar(texto["contrasena"]),          # la contraseña del equipo se guarda cifrada
+         texto["observaciones"], costo, anticipo, texto["tipo_anticipo"],
          round(costo - anticipo, 2), "Recibido", date.today().isoformat()))
     conn.commit()
     return cur.lastrowid
 
 
 def obtener_orden(conn, folio):
-    """Regresa una orden (con los datos de su cliente) o None si el folio no existe."""
-    return conn.execute(
+    """Regresa una orden (con los datos de su cliente) o None si el folio no existe.
+
+    Es la única función que regresa la contraseña del equipo ya descifrada.
+    """
+    fila = conn.execute(
         """SELECT o.*, c.nombre, c.telefono, c.correo
            FROM ordenes o JOIN clientes c ON c.id = o.id_cliente
            WHERE o.folio = ?""", (folio,)).fetchone()
+    if fila is None:
+        return None
+    orden = dict(fila)
+    try:
+        if cifrado.esta_cifrado(orden["contrasena"]):
+            orden["contrasena"] = cifrado.descifrar(orden["contrasena"])
+    except ValueError:
+        orden["contrasena"] = "(no se pudo descifrar: revisa taller.key)"
+    return orden
 
 
 def buscar_ordenes(conn, texto):
     """Busca por folio (si el texto es un número), nombre, teléfono o IMEI."""
     texto = texto.strip()
     parecido = "%" + texto + "%"
-    folio = int(texto) if texto.isdigit() else -1
+    folio = a_folio(texto) or -1
     return conn.execute(
         """SELECT o.*, c.nombre, c.telefono
            FROM ordenes o JOIN clientes c ON c.id = o.id_cliente
@@ -164,7 +213,7 @@ def registrar_pago(conn, folio, monto, forma_pago="Efectivo"):
     orden = obtener_orden(conn, folio)
     if orden is None:
         raise ValueError("Folio no encontrado.")
-    monto = float(monto)
+    monto = a_numero(monto, "pago")
     if monto <= 0:
         raise ValueError("El pago debe ser mayor a cero.")
     if monto > orden["saldo"]:
@@ -203,6 +252,28 @@ def pendientes(conn):
         """SELECT o.*, c.nombre, c.telefono
            FROM ordenes o JOIN clientes c ON c.id = o.id_cliente
            WHERE o.estado != 'Entregado' ORDER BY o.folio""").fetchall()
+
+
+def resumen(conn):
+    """Cuenta en una sola consulta: pendientes, listas para entregar y saldo por cobrar."""
+    fila = conn.execute(
+        """SELECT COUNT(*)                                 AS pendientes,
+                  COALESCE(SUM(estado = 'Listo'), 0)       AS listas,
+                  COALESCE(SUM(saldo), 0)                  AS por_cobrar
+           FROM ordenes WHERE estado != 'Entregado'""").fetchone()
+    return dict(fila)
+
+
+def cifrar_contrasenas_viejas(conn):
+    """Cifra las contraseñas de equipos que se guardaron antes de usar cifrado.py."""
+    viejas = conn.execute(
+        """SELECT folio, contrasena FROM ordenes
+           WHERE contrasena != '' AND contrasena NOT LIKE ?""",
+        (cifrado.PREFIJO + "%",)).fetchall()
+    if viejas:
+        conn.executemany("UPDATE ordenes SET contrasena = ? WHERE folio = ?",
+                         [(cifrado.cifrar(f["contrasena"]), f["folio"]) for f in viejas])
+        conn.commit()
 
 # ---------------------------------------------------------------- usuarios
 
@@ -296,6 +367,9 @@ def cambiar_contrasena(conn, usuario, actual, nueva):
         (hash_, sal, fila["id"]),
     )
     conn.commit()
+
+
+# ---------------------------------------------------------------- migraciones
 
 MIGRACIONES = []
 

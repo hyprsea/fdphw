@@ -2,12 +2,18 @@
 #
 # Cómo correrlo:   python app.py
 # Comparte la base de datos (taller.db) y las reglas de db.py con la versión de terminal
+#
+# Correcciones (límite de intentos de login, resumen de Inicio en una consulta) hechas
+# con ayuda de IA (Claude, de Anthropic).
 
 import customtkinter as ctk
 import db
 
 SECCIONES = ["Inicio", "Registrar orden", "Consultar orden", "Actualizar estado",
              "Registrar pago", "Entregar equipo", "Pendientes", "Configuración"]
+
+MAX_INTENTOS = 5        # intentos fallidos de login antes de esperar
+ESPERA_SEGUNDOS = 30    # cuánto se bloquea el botón Entrar después de MAX_INTENTOS
 
 ctk.set_appearance_mode("system")
 ctk.set_default_color_theme("blue")
@@ -18,6 +24,8 @@ class Login(ctk.CTk):
         super().__init__()
         self.conn = conn
         self.usuario = None
+        self.intentos_fallidos = 0
+        self.bloqueado = False
 
         self.title("Iniciar sesión")
         self.geometry("420x520")
@@ -69,15 +77,35 @@ class Login(ctk.CTk):
         self.entrada_contrasena.bind("<Return>", self.intentar_login)
 
     def intentar_login(self, event=None):
+        if self.bloqueado:          # Enter también llama aquí, aunque el botón esté apagado
+            return
         usuario = self.entrada_usuario.get()
         contrasena = self.entrada_contrasena.get()
         fila = db.verificar_login(self.conn, usuario, contrasena)
-        if fila is None:
-            self.mensaje_error.configure(text="Usuario o contraseña incorrectos")
-            self.entrada_contrasena.delete(0, "end")
-        else:
+        if fila is not None:
             self.usuario = fila
             self.destroy()
+            return
+
+        self.entrada_contrasena.delete(0, "end")
+        self.intentos_fallidos += 1
+        if self.intentos_fallidos < MAX_INTENTOS:
+            self.mensaje_error.configure(text="Usuario o contraseña incorrectos")
+        else:
+            self.bloquear(ESPERA_SEGUNDOS)
+
+    def bloquear(self, segundos):
+        """Después de varios intentos fallidos, espera unos segundos antes de dejar intentar otra vez."""
+        if segundos > 0:
+            self.bloqueado = True
+            self.boton_entrar.configure(state="disabled")
+            self.mensaje_error.configure(text=f"Demasiados intentos. Espera {segundos} s")
+            self.after(1000, self.bloquear, segundos - 1)
+        else:
+            self.bloqueado = False
+            self.intentos_fallidos = 0
+            self.boton_entrar.configure(state="normal")
+            self.mensaje_error.configure(text="")
 
 
 class CambiarContrasena(ctk.CTkToplevel):
@@ -233,19 +261,16 @@ class App(ctk.CTk):
         ).pack(anchor="w", padx=20, pady=(0, 18))
 
     def pantalla_inicio(self):
-        ordenes = db.pendientes(self.conn)
-        total_pendientes = len(ordenes)
-        total_listas = sum(1 for o in ordenes if o["estado"] == "Listo")
-        total_por_cobrar = sum(o["saldo"] for o in ordenes)
+        resumen = db.resumen(self.conn)     # una sola consulta cuenta y suma en la base
 
         fila_tarjetas = ctk.CTkFrame(self.contenido, fg_color="transparent")
         fila_tarjetas.pack(fill="x", padx=20, pady=(0, 20))
         for c in range(3):
             fila_tarjetas.grid_columnconfigure(c, weight=1)
 
-        self.crear_tarjeta(fila_tarjetas, "Órdenes pendientes", str(total_pendientes), 0)
-        self.crear_tarjeta(fila_tarjetas, "Listas para entregar", str(total_listas), 1)
-        self.crear_tarjeta(fila_tarjetas, "Saldo por cobrar", f"${total_por_cobrar:,.2f}", 2)
+        self.crear_tarjeta(fila_tarjetas, "Órdenes pendientes", str(resumen["pendientes"]), 0)
+        self.crear_tarjeta(fila_tarjetas, "Listas para entregar", str(resumen["listas"]), 1)
+        self.crear_tarjeta(fila_tarjetas, "Saldo por cobrar", f"${resumen['por_cobrar']:,.2f}", 2)
 
         if self.usuario["contrasena_default"] == 1:
             aviso = ctk.CTkFrame(

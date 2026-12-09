@@ -8,7 +8,7 @@
 | Etapa     | Implementación (pruebas y depuración)                         |
 | Programa  | `app.py` (versión con ventanas) con las reglas de `db.py`     |
 | Código    | https://github.com/hyprsea/fdphw                              |
-| Fecha     | 2 de diciembre de 2026                                        |
+| Fecha     | 2 de diciembre de 2026 · actualizado el 9 de diciembre        |
 
 **Objetivo:** comprobar que la lógica del programa hace lo que pide la Planeación antes de entregarlo, y encontrar y corregir errores. Primero se revisa el diseño con las técnicas de prueba y depuración, y después se revisa que el diseño cumpla los principios básicos.
 
@@ -21,7 +21,7 @@
 | P3 Registrar orden | `crear_orden()` | Registrar orden |
 | P4 Registrar pago | `registrar_pago()` | Registrar pago |
 | P5 Entregar equipo | `entregar()` | Entregar equipo |
-| P6 Resumen de Inicio | `pendientes()` + `pantalla_inicio()` | Inicio |
+| P6 Resumen de Inicio | `resumen()` + `pantalla_inicio()` | Inicio |
 
 ---
 
@@ -179,7 +179,7 @@ La docente revisa el código directamente. Para facilitarlo, esta es la lista de
 | 3 | Validaciones antes de guardar (anticipo, pagos, entrega) | `db.py` | Cumple | |
 | 4 | Las contraseñas de usuario no se guardan tal cual (hash con sal) | `db.py` | Cumple | |
 | 5 | La contraseña del equipo no aparece en tickets ni reportes | `taller.py` | Cumple | |
-| 6 | Mensajes de error entendibles para el usuario | `db.py` | Falta uno (hallazgo H1) | |
+| 6 | Mensajes de error entendibles para el usuario | `db.py` | Cumple (H1 corregido el 9 de diciembre) | |
 | 7 | La base de datos se cierra al salir | `app.py` (`finally`) | Cumple | |
 | 8 | Consultas SQL con parámetros (`?`), sin pegar texto del usuario | `db.py` | Cumple | |
 
@@ -192,7 +192,7 @@ Se ejecuta el programa paso a paso (con `print()` o con el depurador de Visual S
 | Línea | Instrucción | orden["saldo"] | monto | saldo |
 | ----- | ----------- | -------------- | ----- | ----- |
 | 1 | `orden = obtener_orden(conn, folio)` | 1300.0 | – | – |
-| 2 | `monto = float(monto)` | 1300.0 | 500.0 | – |
+| 2 | `monto = a_numero(monto, "pago")` | 1300.0 | 500.0 | – |
 | 3 | `if monto <= 0` → Falso | 1300.0 | 500.0 | – |
 | 4 | `if monto > orden["saldo"]` → Falso | 1300.0 | 500.0 | – |
 | 5 | `saldo = round(orden["saldo"] - monto, 2)` | 1300.0 | 500.0 | 800.0 |
@@ -202,10 +202,9 @@ Se ejecuta el programa paso a paso (con `print()` o con el depurador de Visual S
 
 | Variable | Valor |
 | -------- | ----- |
-| `ordenes` | [folio 2, folio 3] |
-| `total_pendientes` | 2 |
-| `total_listas` | 1 |
-| `total_por_cobrar` | 800.0 → se muestra "$800.00" |
+| `resumen["pendientes"]` | 2 (`COUNT(*)` de las órdenes sin entregar) |
+| `resumen["listas"]` | 1 (las que tienen estado "Listo") |
+| `resumen["por_cobrar"]` | 800.0 → se muestra "$800.00" |
 | `self.usuario["contrasena_default"]` | 0 → no se muestra el aviso |
 
 **Rastreo de `verificar_login(conn, "admin", "x")`:**
@@ -223,25 +222,31 @@ Se compara cada diagrama de `docs/diagramas.md` con el código para revisar que 
 
 | Diagrama | ¿Coincide con el código? | Observación |
 | -------- | ------------------------ | ----------- |
-| General (menú) | Parcial | Describe el menú de la versión de terminal (`taller.py`). Falta un diagrama general de `app.py`: login → ventana principal → barra lateral (hallazgo H3). |
+| General | Sí (corregido) | Ya hay un diagrama general de `app.py` (login → ventana principal → barra lateral) además del menú de `taller.py` (H3). |
 | A Registrar orden | Sí | Mismas validaciones que `crear_orden()`. |
 | B Entregar equipo | Sí | En `db.py` el cobro del saldo es un paso aparte (`registrar_pago()`), y `entregar()` solo revisa que el saldo sea 0. |
-| C Inicio de sesión | Sí, con nota | Todavía dice que la pantalla de login "llegará con la interfaz gráfica", pero ya existe. El aviso de contraseña de fábrica sale en Inicio, no en el login. |
-| D Cambiar contraseña | Parcial | `app.py` primero revisa que la contraseña nueva y su confirmación coincidan, y ese paso no está en el diagrama. |
+| C Inicio de sesión | Sí (corregido) | Se quitó la nota vieja, el aviso de contraseña de fábrica ya sale en Inicio y se agregó el límite de 5 intentos (H3, H4). |
+| D Cambiar contraseña | Sí (corregido) | Se agregó el paso que revisa que la nueva y su confirmación coincidan (H3). |
 | E Configuración | Sí | |
 | F Migraciones | Sí | |
 | G Clave de cifrado | Sí | |
 
 #### Hallazgos y correcciones
 
-| # | Hallazgo | Técnica que lo encontró | Corrección |
-| - | -------- | ----------------------- | ---------- |
-| H1 | Si el costo no es un número (por ejemplo "abc"), `crear_orden()` muestra un mensaje en inglés: *could not convert string to float*. | Prueba al pseudocódigo | Validar en la pantalla de Registrar orden que costo y anticipo sean números, o atrapar el error en `crear_orden()` y mostrar "El costo y el anticipo deben ser números". |
-| H2 | Una orden en "Listo" puede regresar a "Recibido". | Prueba de escritorio | Por definir con el taller: si se permite (por ejemplo, el equipo vuelve a fallar) o si los estados solo avanzan. |
-| H3 | Falta el diagrama general de `app.py`, y los diagramas C y D tienen notas viejas. | Análisis del diagrama de flujo | Agregar el diagrama general de la versión con ventanas y actualizar C y D. |
-| H4 | El login no limita los intentos fallidos. | Revisión manual | Mejora para Mantenimiento: esperar unos segundos después de 5 intentos fallidos. |
+| # | Hallazgo | Técnica que lo encontró | Corrección | Estado |
+| - | -------- | ----------------------- | ---------- | ------ |
+| H1 | Si el costo no es un número (por ejemplo "abc"), `crear_orden()` muestra un mensaje en inglés: *could not convert string to float*. | Prueba al pseudocódigo | Validar en la pantalla de Registrar orden que costo y anticipo sean números, o atrapar el error en `crear_orden()` y mostrar "El costo y el anticipo deben ser números". | Corregido: `a_numero()` en `db.py` da "El costo debe ser un número". |
+| H2 | Una orden en "Listo" puede regresar a "Recibido". | Prueba de escritorio | Por definir con el taller: si se permite (por ejemplo, el equipo vuelve a fallar) o si los estados solo avanzan. | Pendiente con el taller |
+| H3 | Falta el diagrama general de `app.py`, y los diagramas C y D tienen notas viejas. | Análisis del diagrama de flujo | Agregar el diagrama general de la versión con ventanas y actualizar C y D. | Corregido en `docs/diagramas.md` |
+| H4 | El login no limita los intentos fallidos. | Revisión manual | Esperar unos segundos después de 5 intentos fallidos. | Corregido: el botón Entrar se apaga 30 s |
+| H5 | Un folio muy largo (20 dígitos) en Consultar o en la terminal cerraba el programa con un error de SQLite. | Revisión manual (9 dic) | `a_folio()` solo acepta folios de hasta 9 dígitos. | Corregido |
+| H6 | Se podía escribir "inf" como costo y se guardaba un costo infinito. | Revisión manual (9 dic) | `a_numero()` y `ui.pedir_numero()` rechazan "inf" y "nan". | Corregido |
+| H7 | La contraseña del equipo se guardaba sin cifrar: `cifrado.py` existía pero no estaba conectado. | Revisión manual (9 dic) | `crear_orden()` la cifra, `obtener_orden()` la descifra y las contraseñas viejas se cifran al abrir. | Corregido |
+| H8 | Si se abría el programa desde otra carpeta, creaba ahí un `taller.db` vacío y otra clave. | Revisión manual (9 dic) | `taller.db`, `taller.key` y `tickets/` siempre se crean en la carpeta del programa. | Corregido |
+| H9 | SQLite no revisaba que una orden fuera de un cliente que existe (llaves foráneas apagadas). | Revisión manual (9 dic) | `conectar()` activa `PRAGMA foreign_keys`. | Corregido |
+| H10 | El README pedía Python 3.8, pero `cryptography` ya no funciona con esa versión. | Revisión manual (9 dic) | El README pide Python 3.10 o más nuevo. | Corregido |
 
-**Pruebas automáticas:** además de las pruebas a mano, `python3 pruebas.py` corre 33 pruebas de las reglas de `db.py` y `cifrado.py` en una base de datos en memoria. Al 2 de diciembre de 2026 pasan todas.
+**Pruebas automáticas:** además de las pruebas a mano, `python3 pruebas.py` corre 41 pruebas de las reglas de `db.py` y `cifrado.py` en una base de datos en memoria (8 nuevas el 9 de diciembre por los hallazgos H1, H5, H6, H7 y H9). Al 9 de diciembre de 2026 pasan todas.
 
 ---
 
@@ -252,10 +257,10 @@ El diseño es el proceso con el que se define cómo debe funcionar un sistema de
 | Principio | Qué significa | Cómo lo cumple el programa | ¿Cumple? |
 | --------- | ------------- | -------------------------- | -------- |
 | **Estructura lógica** | Seguir una secuencia coherente y comprensible. | El orden de las secciones sigue el trabajo del taller: iniciar sesión → registrar → consultar → actualizar estado → cobrar → entregar. Cada proceso tiene su diagrama de flujo. | Sí |
-| **Modularidad** | Dividir el sistema en módulos independientes, cada uno con una responsabilidad. | `app.py` solo dibuja las ventanas, `db.py` solo guarda y valida datos, `cifrado.py` solo cifra y `pruebas.py` solo prueba. Por eso `db.py` se puede probar sin abrir ninguna ventana. | Sí |
+| **Modularidad** | Dividir el sistema en módulos independientes, cada uno con una responsabilidad. | `app.py` solo dibuja las ventanas, `db.py` solo guarda y valida datos, `cifrado.py` solo cifra (y `db.py` lo usa para la contraseña del equipo) y `pruebas.py` solo prueba. Por eso `db.py` se puede probar sin abrir ninguna ventana. | Sí |
 | **Simplicidad** | Hacer sus funciones de forma clara, sin procesos innecesarios que causen problemas al usuario. | Una barra lateral con 8 secciones, Inicio con solo 3 números (pendientes, listas, por cobrar) y mensajes de error que dicen qué corregir. No hay que instalar un servidor: la base de datos es un solo archivo. | Sí |
 | **Reutilización** | Usar componentes o funciones en varias partes del sistema en lugar de escribirlos de nuevo. | Las versiones de ventanas y de terminal usan las mismas funciones de `db.py`. `verificar_login()` se usa en el login y otra vez en `cambiar_contrasena()`. `crear_tarjeta()` dibuja las tres tarjetas de Inicio. | Sí |
-| **Mantenibilidad** | Facilitar la corrección de errores, las actualizaciones y las funciones nuevas. | Los ajustes están en constantes (`DIAS_GARANTIA`, `ESTADOS`, `SERVICIOS`), las migraciones actualizan la base sin borrar datos, hay 33 pruebas automáticas y el código está en GitHub con revisión antes de unir cambios. | Sí |
+| **Mantenibilidad** | Facilitar la corrección de errores, las actualizaciones y las funciones nuevas. | Los ajustes están en constantes (`DIAS_GARANTIA`, `ESTADOS`, `SERVICIOS`), las migraciones actualizan la base sin borrar datos, hay 41 pruebas automáticas y el código está en GitHub con revisión antes de unir cambios. | Sí |
 | **Escalabilidad** | Crecer para atender más usuarios y funciones nuevas sin reconstruir el sistema. | Agregar una sección es sumar un nombre a `SECCIONES` y su pantalla. La tabla `usuarios` ya permite más de un usuario. Si el taller crece, se puede cambiar SQLite por otra base de datos sin tocar las pantallas, porque todo pasa por `db.py`. | Parcial: por ahora es para una sola computadora. |
 
 ---

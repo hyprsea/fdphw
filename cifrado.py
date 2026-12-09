@@ -1,14 +1,19 @@
 # cifrado.py: cifrado y descifrado simétrico de datos sensibles con Fernet.
 #
 # Este archivo no usa la base de datos: solo genera, carga y aplica claves
-# de cifrado a los valores que se le pasan.
+# de cifrado a los valores que se le pasan. db.py lo usa para guardar cifrada
+# la contraseña de cada equipo.
+#
+# Correcciones hechas con ayuda de IA (Claude, de Anthropic).
 
 import os
 from cryptography.fernet import Fernet, InvalidToken
 
-RUTA_CLAVE = "taller.key"   # dónde se guarda la clave
+# dónde se guarda la clave: junto al programa, sin importar desde qué carpeta se abra
+RUTA_CLAVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "taller.key")
 PREFIJO = "enc1:"           # marca los datos que ya están cifrados
 _clave = None               # la clave en uso; se carga la primera vez que hace falta
+_fernet = None              # el cifrador listo para usar con esa clave
 
 
 def generar_clave():
@@ -30,8 +35,9 @@ def cargar_clave(ruta):
 
 def usar_clave(clave):
     """Guarda la clave activa en memoria (útil para pruebas con claves temporales)."""
-    global _clave
+    global _clave, _fernet
     _clave = clave
+    _fernet = None          # con otra clave hay que crear otro cifrador
 
 
 def obtener_clave():
@@ -40,6 +46,14 @@ def obtener_clave():
     if _clave is None:
         _clave = cargar_clave(RUTA_CLAVE)
     return _clave
+
+
+def _cifrador():
+    """Crea el cifrador Fernet una sola vez y lo reutiliza."""
+    global _fernet
+    if _fernet is None:
+        _fernet = Fernet(obtener_clave())
+    return _fernet
 
 
 def esta_cifrado(valor):
@@ -51,8 +65,7 @@ def cifrar(texto):
     """Cifra `texto` con Fernet y le antepone PREFIJO; regresa '' si está vacío."""
     if not texto:
         return ""
-    cifrador = Fernet(obtener_clave())
-    token = cifrador.encrypt(texto.encode()).decode()
+    token = _cifrador().encrypt(texto.encode()).decode()
     return PREFIJO + token
 
 
@@ -63,9 +76,8 @@ def descifrar(valor):
     if not esta_cifrado(valor):
         raise ValueError("El dato no está cifrado.")
 
-    cifrador = Fernet(obtener_clave())
     token_cifrado = valor[len(PREFIJO):]
     try:
-        return cifrador.decrypt(token_cifrado.encode()).decode()
+        return _cifrador().decrypt(token_cifrado.encode()).decode()
     except InvalidToken:
         raise ValueError("No se pudo descifrar: la clave no coincide.") from None

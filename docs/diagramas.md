@@ -3,7 +3,30 @@
 Los mismos diagramas de la etapa de Planeación, en Mermaid (GitHub y Obsidian los dibujan solos).
 Cada diagrama dice qué función del código lo implementa.
 
+## Diagrama general de la versión con ventanas (`app.py`)
+
+Es el programa principal. Abre la base de datos, pide iniciar sesión (diagrama C) y después
+muestra la ventana con la barra lateral hasta que se cierra.
+
+```mermaid
+flowchart TD
+    A([Inicio]) --> B[Abrir la base de datos<br/>crear tablas, migrar y cifrar contraseñas viejas]
+    B --> C[[Iniciar sesión<br/>diagrama C]]
+    C --> D{¿Acceso concedido?}
+    D -- No: cerró la ventana --> G
+    D -- Sí --> E[Mostrar ventana principal<br/>con la barra lateral]
+    E --> F[[Mostrar Inicio: pendientes,<br/>listas y saldo por cobrar]]
+    F --> H[/Elegir una sección de la barra lateral/]
+    H --> I[[Mostrar la sección elegida<br/>Registrar, Consultar, Estado, Pago,<br/>Entregar, Pendientes o Configuración]]
+    I --> J{¿Cerró la ventana?}
+    J -- No --> H
+    J -- Sí --> G[Cerrar la base de datos]
+    G --> K([Fin])
+```
+
 ## Diagrama general: menú principal (`main()` en `taller.py`)
+
+Primera versión, de terminal.
 
 ```mermaid
 flowchart TD
@@ -46,7 +69,7 @@ flowchart TD
     K --> L{¿Anticipo ≤ costo?}
     L -- No --> M[/Mostrar 'El anticipo no puede<br/>ser mayor al costo'/] --> K
     L -- Sí --> N[saldo = costo − anticipo<br/>folio = último folio + 1<br/>estado = Recibido, fecha = hoy]
-    N --> O[Guardar la orden]
+    N --> O[Cifrar la contraseña del equipo<br/>y guardar la orden]
     O --> P[/Mostrar e imprimir ticket con folio y saldo/]
     P --> Q([Fin A: volver al menú])
 ```
@@ -72,35 +95,42 @@ flowchart TD
     E & G & N --> Z([Fin B: volver al menú])
 ```
 
-## Diagrama C: inicio de sesión (`verificar_login()` en `db.py`)
+## Diagrama C: inicio de sesión (`Login` en `app.py` y `verificar_login()` en `db.py`)
 
-La lógica ya existe en `db.py`; la pantalla de login llegará con la interfaz gráfica.
+Después de 5 intentos fallidos, el botón Entrar se apaga 30 segundos (`MAX_INTENTOS` y
+`ESPERA_SEGUNDOS` en `app.py`). Si el usuario aún tiene la contraseña de fábrica, el aviso
+sale en la pantalla de Inicio.
 
 ```mermaid
 flowchart TD
     A([Inicio C]) --> B[/Leer usuario y contraseña/]
     B --> C[Buscar el usuario en la tabla usuarios]
     C --> D{¿Existe el usuario?}
-    D -- No --> E[/Mostrar 'Usuario o contraseña incorrectos'/]
+    D -- No --> E[intentos = intentos + 1]
     D -- Sí --> F[Calcular el hash de lo escrito<br/>con la sal guardada del usuario]
     F --> G{¿El hash es igual<br/>al hash guardado?}
     G -- No --> E
-    G -- Sí --> H{¿contrasena_default = 1?}
-    H -- Sí --> I[/Avisar que puede cambiar la contraseña/]
-    H -- No --> J[Entrar al programa]
-    I --> J
-    E --> K([Fin C: volver a pedir datos])
-    J --> L([Fin C: acceso concedido])
+    E --> M{¿intentos ≥ 5?}
+    M -- No --> N[/Mostrar 'Usuario o contraseña incorrectos'/]
+    M -- Sí --> O[/Apagar Entrar 30 segundos<br/>intentos = 0/]
+    N & O --> B
+    G -- Sí --> J[Entrar al programa]
+    J --> H{¿contrasena_default = 1?}
+    H -- Sí --> I[/En Inicio: avisar que use<br/>Configuración para cambiarla/]
+    H -- No --> L([Fin C: acceso concedido])
+    I --> L
 ```
 
-## Diagrama D: cambiar contraseña (`cambiar_contrasena()` en `db.py`)
+## Diagrama D: cambiar contraseña (`CambiarContrasena` en `app.py` y `cambiar_contrasena()` en `db.py`)
 
-La lógica ya existe en `db.py`; la pantalla llegará con la interfaz gráfica.
+Se abre desde Configuración → Cuenta.
 
 ```mermaid
 flowchart TD
-    A([Inicio D]) --> B[/Leer usuario, contraseña actual<br/>y contraseña nueva/]
-    B --> C[Verificar el login con la contraseña actual]
+    A([Inicio D]) --> B[/Leer contraseña actual, contraseña nueva<br/>y confirmación de la nueva/]
+    B --> P{¿La nueva y la<br/>confirmación coinciden?}
+    P -- No --> Q[/Mostrar 'Las contraseñas nuevas no coinciden'/]
+    P -- Sí --> C[Verificar el login con la contraseña actual]
     C --> D{¿La actual es correcta?}
     D -- No --> E[/Mostrar 'La contraseña actual es incorrecta'/]
     D -- Sí --> F{¿La nueva tiene 10 o más<br/>caracteres y no está vacía?}
@@ -110,7 +140,7 @@ flowchart TD
     H -- Sí --> J[Crear sal nueva y calcular el hash nuevo]
     J --> K[Guardar hash y sal<br/>contrasena_default = 0]
     K --> L([Fin D: contraseña cambiada])
-    E & G & I --> M([Fin D: no se cambió nada])
+    E & G & I & Q --> M([Fin D: no se cambió nada])
 ```
 
 ## Diagrama E: configuración (`pantalla_configuracion()` en `app.py`)
