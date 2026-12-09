@@ -19,6 +19,7 @@ RUTA_DB = os.path.join(CARPETA, "taller.db")           # la base siempre queda j
 
 ESTADOS = ["Recibido", "En revisión", "En reparación", "Listo", "Entregado"]
 SERVICIOS = ["Reparación", "Software", "IoT"]
+FORMAS_PAGO = ["Efectivo", "Transferencia", "Tarjeta"]
 DIAS_GARANTIA = 30   # por confirmar con el taller
 USUARIO_DEFAULT = "admin" #usuario por defecto
 CONTRASENA_DEFAULT = "admin12345" #contrasena por defecto
